@@ -510,7 +510,7 @@ window.__ModuleLoader__.load({
       '@container (max-width:520px){.ca-capsuleModel{display:none}}',
 
       // ---- 胶囊弹出菜单（对齐 dsh-image-gen .dsh-ig-pill-menu） ----
-      '.ca-popover{position:fixed;z-index:1000;min-width:276px;width:min(336px,calc(100vw - 24px));max-height:min(450px,calc(100vh - 48px));display:flex;flex-direction:column;padding:6px;border:1px solid var(--dsw-alias-border-l2,#e5e7eb);border-radius:12px;background:var(--dsw-alias-bg-layer-3,#fff);box-shadow:0 12px 32px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.08);color:var(--dsw-alias-label-primary,#111827);overflow:hidden;animation:ca-pop-in .14s ease-out;--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2,rgba(127,127,127,.3));--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2,rgba(127,127,127,.5))}',
+      '.ca-popover{position:fixed;z-index:1000;box-sizing:border-box;min-width:min(276px,calc(100vw - 24px));width:min(392px,calc(100vw - 24px));max-height:min(450px,calc(100vh - 48px));display:flex;flex-direction:column;padding:6px;border:1px solid var(--dsw-alias-border-l2,#e5e7eb);border-radius:12px;background:var(--dsw-alias-bg-layer-3,#fff);box-shadow:0 12px 32px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.08);color:var(--dsw-alias-label-primary,#111827);overflow:hidden;animation:ca-pop-in .14s ease-out;--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2,rgba(127,127,127,.3));--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2,rgba(127,127,127,.5))}',
       '.ca-popHeader{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 6px;border-bottom:.5px solid var(--dsw-alias-border-l2,#e5e7eb)}',
       '.ca-popHeaderLeft{display:flex;align-items:center;gap:6px;min-width:0;flex:1}',
       '.ca-popBackBtn{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12.5px;font-weight:600;padding:3px 6px 3px 2px;border-radius:8px;cursor:pointer}',
@@ -544,7 +544,7 @@ window.__ModuleLoader__.load({
       '.ca-popSectionHead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#6b7280);font-weight:600}',
       '.ca-popSeg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:2px;border-radius:8px;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.08))}',
       '.ca-popSegTwo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:2px;border-radius:8px;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.08))}',
-      '.ca-popSegBtn{border:0;background:transparent;color:var(--dsw-alias-label-secondary,#6b7280);font:inherit;font-size:12px;line-height:18px;font-weight:500;padding:4px 6px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;transition:background .12s,color .12s}',
+      '.ca-popSegBtn{border:0;background:transparent;color:var(--dsw-alias-label-secondary,#6b7280);font:inherit;font-size:12px;line-height:18px;font-weight:500;padding:4px 6px;border-radius:6px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;text-align:center;transition:background .12s,color .12s}',
       '.ca-popSegBtn:hover:not(:disabled){color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}',
       '.ca-popSegBtn[data-active="true"]{background:var(--dsw-alias-bg-layer-3,#fff);color:var(--dsw-alias-state-business-primary,#4c78ff);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}',
       '.ca-popSegBtn:disabled{opacity:.45;cursor:default}',
@@ -566,6 +566,9 @@ window.__ModuleLoader__.load({
       '.ca-menuEffortPill[data-selected="true"]{background:rgba(76,120,255,.1);color:var(--dsw-alias-state-business-primary,#4c78ff);font-weight:600;border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4c78ff) 45%,transparent)}',
       '.ca-menuEffortPill:disabled{opacity:.45;cursor:default}',
       '.ca-hStrip{display:flex;align-items:center;gap:2px;min-width:0}',
+      '.ca-popover .ca-effortStrip{flex-wrap:wrap;row-gap:0}',
+      '.ca-popover .ca-effortStrip .ca-menuEffortBar{flex:1 1 100%;flex-wrap:wrap;overflow:visible;row-gap:4px}',
+      '.ca-popover .ca-effortStrip .ca-scrollBtn{display:none}',
       '.ca-scrollBtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:22px;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary,#777);cursor:pointer;font-size:13px;line-height:1;padding:0}',
       '.ca-scrollBtn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));color:inherit}',
       '.ca-menuTabs{flex:1;min-width:0;display:flex;flex-wrap:nowrap;align-items:center;gap:4px;overflow-x:auto;overflow-y:hidden;padding:2px 0;--dsh-scrollbar-width:4px}',
@@ -1196,7 +1199,7 @@ window.__ModuleLoader__.load({
       }
 
       function renderEffortStrip(t, effortChoices, effort, disabled, onPick) {
-        return h('div', { key: '__effort_wrap__', className: 'ca-hStrip' },
+        return h('div', { key: '__effort_wrap__', className: 'ca-hStrip ca-effortStrip' },
           h('span', { key: '__label__', className: 'ca-menuEffortLabel' }, t.effort + ':'),
           h('button', {
             key: '__effort_prev__',
@@ -2335,13 +2338,23 @@ window.__ModuleLoader__.load({
             var ph = popRef.current && typeof popRef.current.offsetHeight === 'number' && popRef.current.offsetHeight > 0
               ? popRef.current.offsetHeight
               : 300
-            var x = rect.left
-            var y = rect.top - 6 - ph
-            if (y < margin && rect.bottom + 6 + ph <= window.innerHeight - margin) {
-              y = rect.bottom + 6
+            var zoom = 1
+            if (typeof window !== 'undefined' && window.document && window.document.documentElement) {
+              var declared = Number.parseFloat(window.document.documentElement.style.getPropertyValue('--dsh-interface-zoom-factor'))
+              if (Number.isFinite(declared) && declared > 0) zoom = declared
             }
-            x = Math.min(Math.max(x, margin), Math.max(margin, window.innerWidth - pw - margin))
-            y = Math.min(Math.max(y, margin), Math.max(margin, window.innerHeight - ph - margin))
+            var viewWidth = window.innerWidth / zoom
+            var viewHeight = window.innerHeight / zoom
+            var anchorLeft = rect.left / zoom
+            var anchorTop = rect.top / zoom
+            var anchorBottom = rect.bottom / zoom
+            var x = anchorLeft
+            var y = anchorTop - 6 - ph
+            if (y < margin && anchorBottom + 6 + ph <= viewHeight - margin) {
+              y = anchorBottom + 6
+            }
+            x = Math.min(Math.max(x, margin), Math.max(margin, viewWidth - pw - margin))
+            y = Math.min(Math.max(y, margin), Math.max(margin, viewHeight - ph - margin))
             setPopPos({ left: Math.round(x), top: Math.round(y) })
           }
           var onScroll = function (event) {
@@ -2802,6 +2815,7 @@ window.__ModuleLoader__.load({
             ref: popRef,
             className: 'ca-popover',
             role: 'dialog',
+            'data-dsh-zoom-placed': 'true',
             'aria-label': t.menuPanelTitle,
             'data-advisor-popover': 'true',
             style: popPos !== null ? { left: popPos.left + 'px', top: popPos.top + 'px' } : undefined,

@@ -877,6 +877,8 @@ test('胶囊面板支持按提供方分组、搜索过滤、思考深度、策�
   assert.ok(collectText(menuTree).includes('顾问设置'))
   const effortPills = findNodes(menuTree, n => n.type === 'button' && n.props?.className === 'ca-menuEffortPill' && !n.props?.['data-step-preset'])
   assert.deepEqual(effortPills.map(p => collectText(p)[0]), ['默认', 'Low', 'High'])
+  const effortStrip = findNodes(menuTree, n => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('ca-effortStrip'))
+  assert.equal(effortStrip.length, 1, 'effort choices use the wrapping strip class')
   effortPills[1].props.onClick()
   await flush()
   menuTree = harness.rerender()

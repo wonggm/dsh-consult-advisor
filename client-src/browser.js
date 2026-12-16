@@ -194,7 +194,7 @@ function createCatalogBrowserHelpers(h) {
   }
 
   function renderEffortStrip(t, effortChoices, effort, disabled, onPick) {
-    return h('div', { key: '__effort_wrap__', className: 'ca-hStrip' },
+    return h('div', { key: '__effort_wrap__', className: 'ca-hStrip ca-effortStrip' },
       h('span', { key: '__label__', className: 'ca-menuEffortLabel' }, t.effort + ':'),
       h('button', {
         key: '__effort_prev__',

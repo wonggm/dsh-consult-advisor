@@ -215,13 +215,23 @@ function createAdvisorCapsule(deps) {
         var ph = popRef.current && typeof popRef.current.offsetHeight === 'number' && popRef.current.offsetHeight > 0
           ? popRef.current.offsetHeight
           : 300
-        var x = rect.left
-        var y = rect.top - 6 - ph
-        if (y < margin && rect.bottom + 6 + ph <= window.innerHeight - margin) {
-          y = rect.bottom + 6
+        var zoom = 1
+        if (typeof window !== 'undefined' && window.document && window.document.documentElement) {
+          var declared = Number.parseFloat(window.document.documentElement.style.getPropertyValue('--dsh-interface-zoom-factor'))
+          if (Number.isFinite(declared) && declared > 0) zoom = declared
         }
-        x = Math.min(Math.max(x, margin), Math.max(margin, window.innerWidth - pw - margin))
-        y = Math.min(Math.max(y, margin), Math.max(margin, window.innerHeight - ph - margin))
+        var viewWidth = window.innerWidth / zoom
+        var viewHeight = window.innerHeight / zoom
+        var anchorLeft = rect.left / zoom
+        var anchorTop = rect.top / zoom
+        var anchorBottom = rect.bottom / zoom
+        var x = anchorLeft
+        var y = anchorTop - 6 - ph
+        if (y < margin && anchorBottom + 6 + ph <= viewHeight - margin) {
+          y = anchorBottom + 6
+        }
+        x = Math.min(Math.max(x, margin), Math.max(margin, viewWidth - pw - margin))
+        y = Math.min(Math.max(y, margin), Math.max(margin, viewHeight - ph - margin))
         setPopPos({ left: Math.round(x), top: Math.round(y) })
       }
       var onScroll = function (event) {
@@ -682,6 +692,7 @@ function createAdvisorCapsule(deps) {
         ref: popRef,
         className: 'ca-popover',
         role: 'dialog',
+        'data-dsh-zoom-placed': 'true',
         'aria-label': t.menuPanelTitle,
         'data-advisor-popover': 'true',
         style: popPos !== null ? { left: popPos.left + 'px', top: popPos.top + 'px' } : undefined,
