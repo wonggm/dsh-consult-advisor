@@ -375,6 +375,90 @@ test('安全审查回归 #6：HTTP 回退校验强制对端回环、缺失 Host 
   }), undefined)
 })
 
+test('DSH 0.3 准入：requestRejection 移除后改用 connection.admit，只放行存活 owner', () => {
+  const live = new AbortController()
+  const owner = { principal: { kind: 'owner' }, signal: live.signal }
+  const req = { method: 'POST', headers: { host: '127.0.0.1:3000' } }
+  let admittedRequest
+  const ctxWith = admission => ({
+    get(name) {
+      assert.equal(name, 'connection')
+      return {
+        admit(request) {
+          admittedRequest = request
+          return admission
+        },
+      }
+    },
+  })
+
+  assert.equal(rejectIfUntrusted(ctxWith({ peer: owner }), req, undefined), undefined)
+  assert.equal(admittedRequest, req)
+  // 非 owner、已中止或无法核实的 peer 必须拒绝
+  assert.equal(rejectIfUntrusted(ctxWith({ peer: { principal: { kind: 'guest' }, signal: live.signal } }), req), 403)
+  assert.equal(rejectIfUntrusted(ctxWith({ peer: { principal: {}, signal: live.signal } }), req), 403)
+  assert.equal(rejectIfUntrusted(ctxWith({ peer: null }), req), 403)
+  live.abort()
+  assert.equal(rejectIfUntrusted(ctxWith({ peer: owner }), req), 401)
+  assert.equal(rejectIfUntrusted(ctxWith({ rejection: 401 }), req), 401)
+  assert.equal(rejectIfUntrusted(ctxWith({ rejection: 403 }), req), 403)
+  assert.equal(rejectIfUntrusted(ctxWith({ rejection: 503 }), req), 503)
+  assert.equal(rejectIfUntrusted(ctxWith({}), req), 403)
+  assert.equal(rejectIfUntrusted(ctxWith(undefined), req), 403)
+  assert.equal(rejectIfUntrusted({ get() { return { admit() { throw new Error('verifier failed') } } } }, req), 503)
+})
+
+test('DSH 0.3 路由：复用 Web 服务器已准入的 owner peer，不重复核验凭证', async () => {
+  let registeredRoute
+  let admitCalls = 0
+  const ctx = {
+    get(name) {
+      assert.equal(name, 'connection')
+      return {
+        admit() {
+          admitCalls += 1
+          return { rejection: 401 }
+        },
+      }
+    },
+    inject(deps, cb) {
+      if (deps.includes('webServer')) {
+        cb({ webServer: { register(route) { registeredRoute = route; return () => {} } } })
+      }
+    },
+  }
+  const runtime = { globalStats: () => ({ totalCalls: 3 }) }
+  const dispose = registerStatsRoute(ctx, runtime)
+
+  const call = async (peer) => {
+    let statusCode = 0
+    let raw = ''
+    const res = {
+      writableEnded: false,
+      writeHead(code) { statusCode = code },
+      end(chunk) { raw += chunk ?? ''; this.writableEnded = true },
+    }
+    await registeredRoute.handler({ method: 'GET', url: STATS_ROUTE_PATH, headers: {} }, res, peer)
+    return { statusCode, body: JSON.parse(raw) }
+  }
+
+  const live = new AbortController()
+  const ok = await call({ principal: { kind: 'owner' }, signal: live.signal })
+  assert.equal(ok.statusCode, 200)
+  assert.equal(ok.body.global.totalCalls, 3)
+
+  const guest = await call({ principal: { kind: 'guest' }, signal: live.signal })
+  assert.equal(guest.statusCode, 403)
+  assert.equal(guest.body.reason, 'untrusted_request')
+
+  live.abort()
+  const aborted = await call({ principal: { kind: 'owner' }, signal: live.signal })
+  assert.equal(aborted.statusCode, 401)
+  assert.equal(admitCalls, 0, '已有宿主准入结果时不应重复调用 admit')
+
+  dispose()
+})
+
 test('安全审查回归 #20：probe 独立日上限、reasoningEffort 枚举与限长校验、inFlight 同步占位防并发读体', async () => {
   let registeredRoute
   let clock = 1_700_000_000_000

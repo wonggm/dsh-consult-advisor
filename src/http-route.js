@@ -72,20 +72,54 @@ export function isLoopbackHost(host) {
 }
 
 /**
+ * Map an admitted host peer to a rejection status.
+ * Only a live owner peer may use these local endpoints.
+ * @param {unknown} peer Host Peer, or a service proxy exposing its principal and signal.
+ * @returns {number|undefined} Rejection status, or undefined for a live owner peer.
+ */
+function peerRejectionStatus(peer) {
+  if (peer === null || typeof peer !== 'object') return 403
+  const principal = peer.principal
+  const kind = typeof principal === 'string' ? principal : principal?.kind
+  if (kind !== 'owner') return 403
+  if (peer.signal?.aborted === true) return 401
+  return undefined
+}
+
+/**
  * 来源校验：只接受宿主自己的连接与自家客户端。
  *
- * 有连接服务时以它的判定为准；没有时退回到「对端回环 + Host 必为回环 + 非跨站 + 收窄 Origin」的保守判断。
+ * 有连接服务时以它的判定为准：旧宿主用 requestRejection，DSH 0.3 起用 admit，
+ * 且 Web 服务器交给路由处理器的已准入 peer 可直接复用。没有连接服务时退回到
+ * 「对端回环 + Host 必为回环 + 非跨站 + 收窄 Origin」的保守判断。
  * @param {object} ctx 宿主上下文。
  * @param {object} req 请求。
+ * @param {object} [admittedPeer] Web 服务器已准入的 Peer（DSH 0.3 起由处理器传入）。
  * @returns {number|undefined} 需要拒绝时的 HTTP 状态码；通过时是 undefined。
  */
-export function rejectIfUntrusted(ctx, req) {
+export function rejectIfUntrusted(ctx, req, admittedPeer) {
   const connection = typeof ctx?.get === 'function' ? ctx.get('connection') : undefined
   if (typeof connection?.requestRejection === 'function') {
     const rejection = connection.requestRejection({ headers: req.headers ?? {} })
     if (typeof rejection === 'number') return rejection
     if (rejection && typeof rejection === 'object' && typeof rejection.status === 'number') return rejection.status
     return undefined
+  }
+  if (admittedPeer !== undefined) return peerRejectionStatus(admittedPeer)
+  if (typeof connection?.admit === 'function') {
+    let admission
+    try {
+      admission = connection.admit(req)
+    } catch {
+      return 503
+    }
+    if (admission === null || typeof admission !== 'object') return 403
+    if (typeof admission.rejection === 'number') {
+      const status = admission.rejection
+      return status >= 400 && status <= 599 ? status : 403
+    }
+    if (admission.peer !== undefined) return peerRejectionStatus(admission.peer)
+    return 403
   }
   const method = typeof req?.method === 'string' ? req.method.toUpperCase() : 'GET'
   const isWrite = method !== 'GET' && method !== 'HEAD'
