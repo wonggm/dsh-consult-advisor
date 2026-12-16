@@ -107,10 +107,10 @@ export const DEFAULTS = Object.freeze({
   // 按调用传 agySandbox:true（agy --sandbox，终端受限）。纵深防御，默认关闭：
   // 契约靠 route-observer 的事后观测强制，不靠沙箱。
   routeSandbox: false,
-  // 交付前收尾审阅：回合收尾时由**宿主**确定性地请顾问复核一次（上游 0.8.5 final review）。
-  // 有建议则把建议交回主模型重写回复；顾问说 NO_CONCERNS 或调用失败则回合照常关闭。
-  // 与「主模型主动调工具」互为补充：模型不主动问时，这条路径保证顾问仍然看过。
-  finalReview: true,
+  // 可选的收尾复核，默认关闭。MiniMax Code 的普通模式由主模型决定何时请顾问，
+  // 首答不会自动追加一次复核。需要额外的收尾检查时显式设为 true。
+  // 开启后有建议就把建议交回主模型重写回复；NO_CONCERNS 或调用失败则回合照常关闭。
+  finalReview: false,
   // 收尾审阅的总预算（毫秒）：含确认、请求与解析。对齐上游 ADVISOR_CALL_TIMEOUT_MS。
   finalReviewTimeoutMs: 300000,
   // 同一轮里最多审几次（防自激循环的硬闸门）。

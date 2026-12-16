@@ -54,6 +54,9 @@
         refineEnabled: false
         refineThreshold: 0.6
         maxRefinements: 3
+        # Optional extra check after the initial reply may already be visible.
+        # Off by default so checkpoint review stays on-demand like MiniMax Code normal mode.
+        finalReview: false
         # Turn-end review (initial reply may already be visible): 'skip' drops progress-only turns,
         # 'review' audits them with the interim rubric instead of the final one.
         finalReviewInterimMode: 'skip'

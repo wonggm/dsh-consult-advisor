@@ -79,9 +79,9 @@ export const Config = z.object({
   /** 生效范围：all（所有主模型）或 selected（仅指定主模型）。 */
   scope: z.string().default('all').volatile()
     .description({ zh: '生效范围：全部主模型，或仅限指定的主模型。', en: 'Scope: all main models, or only the listed ones.' }),
-  /** 收尾复核（初答可能已显示）：回合收尾时由宿主确定性地请顾问复核一次（上游 0.8.5 final review）。 */
-  finalReview: z.boolean().default(true).volatile()
-    .description({ zh: '收尾复核：回合收尾时由运行时请顾问复核一次（初答可能已显示），有建议就让主模型补充或改写回复。', en: 'Turn-end review: the runtime asks the advisor once at turn end (initial reply may already be visible), and the main model follows up or rewrites its reply if there is advice.' }),
+  /** 可选的收尾复核（初答可能已显示），默认关闭；Checkpoint Review 只由主模型按需请顾问。 */
+  finalReview: z.boolean().default(false).volatile()
+    .description({ zh: '收尾复核（可选，默认关闭）：开启后回合收尾时由运行时请顾问复核一次（初答可能已显示），有建议就让主模型补充或改写回复。', en: 'Turn-end review (optional, off by default): when enabled, the runtime asks the advisor once at turn end (initial reply may already be visible), and the main model follows up or rewrites its reply if there is advice.' }),
   /** 「中途汇报」回合（只读巡检 / 异步等待）是否要审：跳过，还是改用阶段巡检口径。 */
   finalReviewInterimMode: z.string().default('skip').volatile()
     .description({ zh: '中途汇报审阅：只查状态、等后台这类回合跳过收尾审阅（可选改为按阶段巡检口径审）。', en: 'Interim turns: skip the final review for progress-only turns, or review them with the interim rubric.' }),

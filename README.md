@@ -7,14 +7,14 @@
 [![dsh](https://img.shields.io/badge/dsh-%3E%3D0.2.2--rc.1%20%3C0.3.0--0-blue)](package.json)
 
 > **Give your main model an independent, read-only second opinion — with zero execution rights and silence by default.**
-> While your main model works, a second model reviews conversation context and tool arguments at key checkpoints and at turn end (subject to byte-budget trimming and `compact` compression of early read-only output). It only interrupts to trigger a follow-up or rewrite when something actually needs fixing (`NO_CONCERNS` stays silent by default). Aligned with [MiniMax Code advisor mode](https://code.minimax.cn/docs/code/agents/advisor) and extended to multi-domain hard-case consultation and proactive patrol.
+> While your main model works, it can request a review from a second model at key checkpoints, covering conversation context and tool arguments (subject to byte-budget trimming and `compact` compression of early read-only output). Checkpoint Review starts without an automatic end-of-turn check, matching MiniMax Code's normal on-demand mode. An optional Turn-End Review is available and off by default; when enabled, it only interrupts to trigger a follow-up or rewrite when something actually needs fixing (`NO_CONCERNS` stays silent). Aligned with [MiniMax Code advisor mode](https://code.minimax.cn/docs/code/agents/advisor) and extended to multi-domain hard-case consultation and proactive patrol.
 
 ![dsh-consult-advisor overview](assets/preview.png)
 
 | What you might worry about | How this plugin handles it |
 |---|---|
 | Touching files or running tools | **Zero execution rights**: no tools, no read/write access — returns written advice only |
-| Noisy interruptions every turn | **Silence-first**: turn-end review (initial reply may already be visible) stays silent on `NO_CONCERNS`; speaks up only on real issues |
+| Noisy interruptions every turn | **Quiet by default**: Checkpoint Review consults only on a request from the main model. The optional Turn-End Review stays silent on `NO_CONCERNS` and speaks up only on real issues |
 | Leaking local paths or secrets | **Redacted by default**: paths, emails, long IDs, and credentials are masked or blocked ([`src/outbound.js`](src/outbound.js)) |
 | Switching & device support | **Live config**: composer capsule, Settings, and `/advisor` stay in sync on Desktop and [DSH Go](#dsh-go-phone) |
 
@@ -32,7 +32,7 @@ dsh plugin --profile desktop add dsh-consult-advisor
 | What you need | Recommended mode / control | Jump to |
 |---|---|---|
 | **Code review & debugging dead-ends** | `minimax` (checkpoint) or `breakthrough` (hard-case) | [Three collaboration strategies](#three-collaboration-strategies) |
-| **Paper verification, slide structure & trade-offs** | `breakthrough` + turn-end `finalReview` | [Three collaboration strategies](#three-collaboration-strategies) |
+| **Paper verification, slide structure & trade-offs** | `breakthrough` + optional turn-end `finalReview` | [Three collaboration strategies](#three-collaboration-strategies) |
 | **Hands-off periodic patrol on long runs** | `proactive` (hides tool, checks every N steps) | [Three collaboration strategies](#three-collaboration-strategies) |
 | **Attach an advisor only to selected main models** | `scope: selected` + `mainModels` filter | [Configuration reference](#configuration-reference) |
 | **Toggle, probe routes, or list host models via CLI** | `/advisor` (`on\|off\|status\|test\|models\|reset`) | [Three entry points](#three-entry-points-one-live-config) |
@@ -107,19 +107,19 @@ Status: 0.12.0-rc.5 prerelease (DSH 0.3.0-rc.1 track, including all 0.11.4 CT-06
 
 | Strategy | Config value | When and how it fires |
 |---|---|---|
-| **Checkpoint review** | `minimax` (default) | Steps in before acting, when stuck, after a direction change, and at turn end; a concise ~300-word three-part review, `full` context by default, up to 4 times per turn |
+| **Checkpoint review** | `minimax` (default) | The main model requests advice before acting, when stuck, after a direction change, and when it considers the task finished; a concise ~300-word three-part review, `full` context by default, up to 4 times per turn. The runtime adds no automatic Turn-End Review |
 | **Hard-case consultation** | `breakthrough` | For common multi-step tasks (coding, papers, slides, study, trade-offs): minimal interruption on routine work, steps in on hard problems (`solve`/`decide`), conflicting evidence, or ≥2 consecutive tool failures; fresh installs default to `compact` compressing early read-only output, up to 2 times per turn |
 | **Periodic patrol** | `proactive` | Hides the `consult_advisor` tool; the runtime automatically asks for a review on `agent/pre-step` every `reviewEverySteps` steps (default 10), `compact` by default on fresh installs, fail-open on errors so the main loop is never blocked |
 
-On top of the three strategies sits a strategy-independent backstop: the **turn-end review (initial reply may already be visible)**
-(`finalReview`, on by default). When a turn is about to close (`agent/turn-stopping`), the
-runtime deterministically asks the advisor to review the work once — corresponding to upstream
-MiniMax Code 0.8.5's `createFinalReviewHook`. It is the answer to the "the model will not
-call the tool on its own" problem: even when the model never asks, the advisor still sees
-the deliverable. If there is advice, the advice goes back to the main model so it can
-follow up or rewrite its reply; if the advisor finds nothing that must be fixed (`NO_CONCERNS`), it stays silent by default.
+An optional extra backstop is available in every strategy: the **turn-end review (initial reply may already be visible)**
+(`finalReview`, off by default). Enable it when you want a deterministic review even if the main
+model never requests advice. When a turn is about to close (`agent/turn-stopping`), the
+runtime deterministically requests one advisor review of the work — corresponding to upstream
+MiniMax Code 0.8.5's `createFinalReviewHook`. If there is advice, the advice goes back to the main model so it can
+follow up or rewrite its reply; if the advisor finds nothing that must be fixed (`NO_CONCERNS`), it stays silent.
+Checkpoint Review leaves this off so it stays on-demand like MiniMax Code's normal mode.
 
-> **Boundary & host-iteration note**: Because DSH's `agent/turn-stopping` fires after the initial
+> **Boundary & host-iteration note (when Turn-End Review is enabled)**: Because DSH's `agent/turn-stopping` fires after the initial
 > reply is already committed, the initial draft remains in the session transcript (the turn-end review
 > runs **after the first reply is shown** — it is a post-delivery re-check, not a pre-delivery gate).
 > On the client, the plugin claims its `<advisor-review>` notice as a collapsible "Advisor review" row
@@ -142,7 +142,7 @@ A feasible multi-batch plan always requires one whole-plan confirmation, even wh
 ## Core features
 
 - **Bounded conversation context + tool arguments (trimmed & compactable)**: rebuilds user messages, assistant text, tool call arguments and results, non-offloaded image blocks, and the 10 task-relevant runtime notices (`schedule`, `webhook`, `tool-jobs`, `team-message`, `agent-teams`, `subagent-settled`, `agent-message`, `goal`, `tool-goal`, `user-question-reply`, excluding host time/memory/catalog snapshots and `outcome=failed` notices), with the transcript portion bounded by the `maxConversationBytes` transcript byte budget and per-message limits; `compact` compresses early read-only output while keeping argument summaries.
-- **Turn-end review (initial reply may already be visible)** (upstream 0.8.5 counterpart): the runtime asks the advisor once at turn close and hands any advice back to the main model so it follows up or rewrites its reply; silent by default on `NO_CONCERNS`, with a per-turn cap that prevents feedback loops.
+- **Optional turn-end review (initial reply may already be visible)** (upstream 0.8.5 counterpart, off by default): when enabled, the runtime requests one advisor review at turn close and hands any advice back to the main model so it follows up or rewrites its reply; silent on `NO_CONCERNS`, with a per-turn cap that prevents feedback loops.
 - **Coverage watermarks and strategy epoch**: a coverage baseline only advances when the advisor **actually returns successfully** (one watermark each for the tool channel and the turn-end review); failures, timeouts and unconfirmed sends never advance it, otherwise unreviewed work would be recorded as "the advisor saw it". Switching strategy mid-flight increments `strategyEpoch`, which voids in-flight dispatches with zero delivery — but **already spent call quota is not refunded**.
 - **A dedicated review prompt family**: reviews and tool consultations deliberately use two different prompts — the review family is silence-first and only reports what must change or be checked now; the mid-turn review and the turn-end review share one byte-identical system prompt, with the stage note written after the transcript so the provider's prefix cache still hits.
 - **Reviews are not user words**: advice handed back to the main model is wrapped in `<advisor-review>` tags and says plainly that it came from the runtime, not the user.
@@ -210,7 +210,7 @@ See [SECURITY.md](.github/SECURITY.md) for details.
 | `reasoningEffort` | Yes | Advisor reasoning effort; empty uses the adapter default |
 | `strategy` | Yes | `minimax` / `breakthrough` / `proactive` |
 | `reviewEverySteps` | Yes | Patrol interval for `proactive`, default `10` (1–100) |
-| `finalReview` | Yes | Turn-end review (initial reply may already be visible), default `true` (upstream 0.8.5 counterpart) |
+| `finalReview` | Yes | Optional extra turn-end review (initial reply may already be visible), default `false`. Enable it to opt in; Checkpoint Review stays on-demand by default (upstream 0.8.5 counterpart when enabled) |
 | `finalReviewInterimMode` | Native form (DSH Go) / patch | Handling of progress-only turns: `skip` (default) or `review` (uses interim rubric); not yet exposed in Web Settings |
 | `finalReviewProactiveFallback` | Native form (DSH Go) / patch | Early-stop backstop for `proactive`, default `true`: review once at turn close when the turn ended before reaching the patrol interval and no patrol covered it this turn; not yet exposed in Web Settings |
 | `scope` / `mainModels` | Yes | `all` or `selected` (only listed main models) |
