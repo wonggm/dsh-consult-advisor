@@ -182,7 +182,7 @@ function createAdvisorModelMenu(deps) {
         h('span', { className: 'ca-mmPaneHint' }, t.selectHint)),
       catalog.status === 'ready' && catalog.groups.length > 4
         ? h('input', {
-          type: 'text', className: 'ca-mmSearch', value: query, placeholder: t.menuSearch === undefined ? t.menuPick : t.menuSearch,
+          type: 'text', className: 'ca-mmSearch', value: query, placeholder: t.searchPlaceholder,
           'aria-label': t.menuPick, disabled: busy,
           onChange: function (event) { setQuery(event.target.value) },
         })
