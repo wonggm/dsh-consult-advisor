@@ -155,8 +155,16 @@ test('scope.effect 不会把刚拿到的 form/remote/locale 句柄立即清成 n
   assert.ok(findNodes(pane, n => n.props?.['data-advisor-none'] === 'true').length === 1, 'should offer None')
   const panelTexts = collectText(pane)
   assert.ok(panelTexts.includes('Gemini 4 Hydrogen'), 'expected default provider model in pane')
-  assert.ok(panelTexts.includes('DeepSeek V4.1'), 'all provider groups are listed in the pane')
-  const deepseekBtn = findNodes(pane, n => n.props?.['data-advisor-option'] === 'deepseek/deepseek-chat')[0]
+  assert.ok(!panelTexts.includes('DeepSeek V4.1'), 'other providers stay behind the provider picker')
+  const providerSelect = findNodes(pane, n => n.type === 'select' && n.props?.className === 'ca-mmProviderSelect')[0]
+  assert.ok(providerSelect, 'should offer a provider picker for the large catalog')
+  assert.ok(JSON.stringify(providerSelect).includes('DeepSeek'))
+  providerSelect.props.onChange({ target: { value: 'deepseek' } })
+  tree = harness.rerender()
+  const filteredPane = findNodes(tree, n => n.props?.['data-advisor-pane'] === 'true')[0]
+  assert.ok(collectText(filteredPane).includes('DeepSeek V4.1'))
+  assert.ok(!collectText(filteredPane).includes('Gemini 4 Hydrogen'))
+  const deepseekBtn = findNodes(filteredPane, n => n.props?.['data-advisor-option'] === 'deepseek/deepseek-chat')[0]
   assert.ok(deepseekBtn, 'DeepSeek V4.1 option should exist')
   deepseekBtn.props.onClick()
   await flush()
@@ -760,8 +768,11 @@ test('Advisor model pane offers None, grouped models and effort; None saves off 
   assert.ok(pane, 'advisor pane should render')
   assert.ok(collectText(pane).includes('选择顾问模型'))
   assert.ok(collectText(pane).includes('Gemini Neon'))
-  assert.ok(collectText(pane).includes('DeepSeek V4.1'), 'models from every provider are grouped in one scroll list')
-  assert.equal(findNodes(pane, n => n.props?.role === 'menuitemradio').length, 4, 'None plus three catalog models')
+  const providerSelect = findNodes(pane, n => n.props?.className === 'ca-mmProviderSelect')[0]
+  assert.ok(providerSelect, 'provider picker avoids a 600-row flat list')
+  assert.ok(JSON.stringify(providerSelect).includes('DeepSeek'))
+  assert.ok(!collectText(pane).includes('DeepSeek V4.1'), 'other providers stay behind the picker')
+  assert.equal(findNodes(pane, n => n.props?.role === 'menuitemradio').length, 3, 'None plus the two active-provider models')
   const none = findNodes(pane, n => n.props?.['data-advisor-none'] === 'true')[0]
   assert.equal(none.props['aria-checked'], true)
   const neon = findNodes(pane, n => n.props?.['data-advisor-option'] === 'antigravity/gemini-4-neon')[0]

@@ -178,6 +178,8 @@ var CSS = [
   '.ca-mmSearch{box-sizing:border-box;width:calc(100% - 8px);margin:0 4px 4px;height:26px;padding:0 7px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.06));color:inherit;font:inherit;font-size:12px;line-height:18px}',
   '.ca-mmSearch::placeholder{color:var(--dsw-alias-label-caption,#aaa)}',
   '.ca-mmSearch:focus-visible{box-shadow:0 0 0 1px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff))}',
+  '.ca-mmProviderSelect{box-sizing:border-box;width:calc(100% - 8px);margin:0 4px 3px;height:26px;padding:0 6px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.06));color:var(--dsw-alias-label-secondary,#666);font:inherit;font-size:11px;line-height:16px;cursor:pointer}',
+  '.ca-mmProviderSelect:focus-visible{box-shadow:0 0 0 1px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff))}',
   '.ca-mmList{display:flex;flex-direction:column;gap:0;min-width:0}',
   '.ca-mmGroup{display:flex;flex-direction:column;min-width:0}',
   '.ca-mmGroupLabel{padding:6px 8px 2px;color:var(--dsw-alias-label-tertiary,#8a8a8a);font-size:11px;line-height:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',

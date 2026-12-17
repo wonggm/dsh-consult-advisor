@@ -81,6 +81,9 @@ function createAdvisorModelMenu(deps) {
     var queryHook = useState('')
     var query = queryHook[0]
     var setQuery = queryHook[1]
+    var providerHook = useState('')
+    var providerChoice = providerHook[0]
+    var setProviderChoice = providerHook[1]
     var busyHook = useState(false)
     var busy = busyHook[0]
     var setBusy = busyHook[1]
@@ -123,6 +126,13 @@ function createAdvisorModelMenu(deps) {
       }
       if (entries.length > 0) groups.push({ id: String(group.id), name: typeof group.name === 'string' ? group.name : String(group.id), models: entries })
     }
+    var providerIds = groups.map(function (group) { return group.id })
+    var chosenProvider = needle !== ''
+      ? ''
+      : (providerIds.indexOf(providerChoice) !== -1
+        ? providerChoice
+        : (providerIds.indexOf(provider) !== -1 ? provider : (providerIds[0] || '')))
+    var visibleGroups = needle !== '' ? groups : groups.filter(function (group) { return group.id === chosenProvider })
 
     var run = function (ops, closeAfter) {
       if (locked) return
@@ -177,6 +187,15 @@ function createAdvisorModelMenu(deps) {
           onChange: function (event) { setQuery(event.target.value) },
         })
         : null,
+      catalog.status === 'ready' && needle === '' && groups.length > 1
+        ? h('select', {
+          className: 'ca-mmProviderSelect', 'aria-label': t.menuPick, 'data-advisor-provider': chosenProvider,
+          value: chosenProvider, disabled: busy,
+          onChange: function (event) { setProviderChoice(event.target.value) },
+        }, groups.map(function (group) {
+          return h('option', { key: group.id, value: group.id }, group.name + ' · ' + group.models.length)
+        }))
+        : null,
       h('div', { className: 'ca-mmList', role: 'group', 'aria-label': t.menuPick },
         h('button', {
           type: 'button', role: 'menuitemradio', 'aria-checked': !enabled,
@@ -190,7 +209,7 @@ function createAdvisorModelMenu(deps) {
           ? h('div', { className: 'ca-mmState' }, catalog.error === 'no_remote' ? t.menuNotReady : t.menuFailed)
           : null,
         catalog.status === 'ready' && groups.length === 0 ? h('div', { className: 'ca-mmState' }, query.trim() === '' ? t.menuEmpty : t.searchEmpty) : null,
-        groups.map(function (group) {
+        visibleGroups.map(function (group) {
           return h('div', { key: group.id, className: 'ca-mmGroup', role: 'group', 'aria-label': group.name },
             h('div', { className: 'ca-mmGroupLabel' }, group.name),
             group.models.map(function (entry) {

@@ -655,6 +655,8 @@ window.__ModuleLoader__.load({
       '.ca-mmSearch{box-sizing:border-box;width:calc(100% - 8px);margin:0 4px 4px;height:26px;padding:0 7px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.06));color:inherit;font:inherit;font-size:12px;line-height:18px}',
       '.ca-mmSearch::placeholder{color:var(--dsw-alias-label-caption,#aaa)}',
       '.ca-mmSearch:focus-visible{box-shadow:0 0 0 1px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff))}',
+      '.ca-mmProviderSelect{box-sizing:border-box;width:calc(100% - 8px);margin:0 4px 3px;height:26px;padding:0 6px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.06));color:var(--dsw-alias-label-secondary,#666);font:inherit;font-size:11px;line-height:16px;cursor:pointer}',
+      '.ca-mmProviderSelect:focus-visible{box-shadow:0 0 0 1px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff))}',
       '.ca-mmList{display:flex;flex-direction:column;gap:0;min-width:0}',
       '.ca-mmGroup{display:flex;flex-direction:column;min-width:0}',
       '.ca-mmGroupLabel{padding:6px 8px 2px;color:var(--dsw-alias-label-tertiary,#8a8a8a);font-size:11px;line-height:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -2301,6 +2303,9 @@ window.__ModuleLoader__.load({
         var queryHook = useState('')
         var query = queryHook[0]
         var setQuery = queryHook[1]
+        var providerHook = useState('')
+        var providerChoice = providerHook[0]
+        var setProviderChoice = providerHook[1]
         var busyHook = useState(false)
         var busy = busyHook[0]
         var setBusy = busyHook[1]
@@ -2343,6 +2348,13 @@ window.__ModuleLoader__.load({
           }
           if (entries.length > 0) groups.push({ id: String(group.id), name: typeof group.name === 'string' ? group.name : String(group.id), models: entries })
         }
+        var providerIds = groups.map(function (group) { return group.id })
+        var chosenProvider = needle !== ''
+          ? ''
+          : (providerIds.indexOf(providerChoice) !== -1
+            ? providerChoice
+            : (providerIds.indexOf(provider) !== -1 ? provider : (providerIds[0] || '')))
+        var visibleGroups = needle !== '' ? groups : groups.filter(function (group) { return group.id === chosenProvider })
 
         var run = function (ops, closeAfter) {
           if (locked) return
@@ -2397,6 +2409,15 @@ window.__ModuleLoader__.load({
               onChange: function (event) { setQuery(event.target.value) },
             })
             : null,
+          catalog.status === 'ready' && needle === '' && groups.length > 1
+            ? h('select', {
+              className: 'ca-mmProviderSelect', 'aria-label': t.menuPick, 'data-advisor-provider': chosenProvider,
+              value: chosenProvider, disabled: busy,
+              onChange: function (event) { setProviderChoice(event.target.value) },
+            }, groups.map(function (group) {
+              return h('option', { key: group.id, value: group.id }, group.name + ' · ' + group.models.length)
+            }))
+            : null,
           h('div', { className: 'ca-mmList', role: 'group', 'aria-label': t.menuPick },
             h('button', {
               type: 'button', role: 'menuitemradio', 'aria-checked': !enabled,
@@ -2410,7 +2431,7 @@ window.__ModuleLoader__.load({
               ? h('div', { className: 'ca-mmState' }, catalog.error === 'no_remote' ? t.menuNotReady : t.menuFailed)
               : null,
             catalog.status === 'ready' && groups.length === 0 ? h('div', { className: 'ca-mmState' }, query.trim() === '' ? t.menuEmpty : t.searchEmpty) : null,
-            groups.map(function (group) {
+            visibleGroups.map(function (group) {
               return h('div', { key: group.id, className: 'ca-mmGroup', role: 'group', 'aria-label': group.name },
                 h('div', { className: 'ca-mmGroupLabel' }, group.name),
                 group.models.map(function (entry) {
