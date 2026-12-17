@@ -498,23 +498,64 @@ function createAdvisorSection(deps) {
     }
 
     return h('div', { className: 'ca-card' },
-      // 1. 状态总览卡 + 全局开关
-      h('div', { className: 'ca-heroCard', 'data-state': heroState },
-        h('div', { className: 'ca-heroLeft' },
-          h('span', { className: 'ca-statusDot', 'data-state': heroState, 'aria-hidden': 'true' }),
-          h('div', null,
-            h('div', { className: 'ca-title' }, heroTitle),
-            h('div', { className: 'ca-hint' }, unavailable ? t.unavailable : t.enabledHint))),
-        h('button', {
-          type: 'button',
-          className: 'ca-switch',
-          role: 'switch',
-          'aria-checked': enabled,
-          'data-on': enabled ? 'true' : 'false',
-          'aria-label': t.enabled,
-          disabled: disabled,
-          onClick: onToggle,
-        }, h('span', { className: 'ca-knob' }))),
+      // Primary settings follow MiniMax Code: Advisor + Beta, switch, join mode, interval.
+      h('div', { className: 'ca-mcode-card', 'data-advisor-settings': 'true' },
+        h('div', { className: 'ca-mcode-row ca-mcode-advisor-row' },
+          h('div', { className: 'ca-mcode-copy' },
+            h('div', { className: 'ca-mcode-title-line' },
+              h('span', { className: 'ca-mcode-title' }, t.title),
+              h('span', { className: 'ca-mcode-beta', 'data-advisor-beta': 'true' }, t.advisorBeta)),
+            h('div', { className: 'ca-mcode-desc' }, unavailable ? t.unavailable : t.description)),
+          h('button', {
+            type: 'button',
+            className: 'ca-switch ca-mcode-switch',
+            role: 'switch',
+            'aria-checked': enabled,
+            'data-on': enabled ? 'true' : 'false',
+            'data-advisor-enable': 'true',
+            'aria-label': t.enabled,
+            disabled: disabled,
+            onClick: onToggle,
+          }, h('span', { className: 'ca-knob' }))),
+        enabled
+          ? h('div', { className: 'ca-mcode-divider', 'aria-hidden': 'true' })
+          : null,
+        enabled
+          ? h('div', { className: 'ca-mcode-row', 'data-advisor-mode-row': 'true' },
+            h('div', { className: 'ca-mcode-copy' },
+              h('div', { className: 'ca-mcode-label-line' },
+                h('span', { className: 'ca-mcode-label' }, t.whenJoins),
+                h('span', { className: 'ca-mcode-info', role: 'img', tabIndex: 0, title: t.whenJoinsInfo, 'aria-label': t.whenJoinsInfo }, 'i')),
+              h('div', { className: 'ca-mcode-hint' }, t.whenJoinsDesc)),
+            h('select', {
+              className: 'ca-mcode-select',
+              'aria-label': t.whenJoins,
+              'data-advisor-mode': strategy,
+              value: strategy === 'proactive' ? 'proactive' : (strategy === 'breakthrough' ? 'breakthrough' : 'minimax'),
+              disabled: disabled,
+              onChange: function (event) { onPickStrategy(event.target.value) },
+            },
+            h('option', { value: 'minimax' }, t.modeAsk),
+            h('option', { value: 'proactive' }, t.modeRegular),
+            h('option', { value: 'breakthrough' }, t.modeHardCases)))
+          : null,
+        enabled && strategy === 'proactive'
+          ? h('div', { className: 'ca-mcode-row', 'data-proactive-steps': 'true' },
+            h('div', { className: 'ca-mcode-copy' },
+              h('div', { className: 'ca-mcode-label' }, t.reviewEverySteps),
+              h('div', { className: 'ca-mcode-hint' }, t.reviewEveryStepsHint)),
+            h('span', { className: 'ca-mcode-steps' },
+              h('input', {
+                type: 'number', min: 1, max: 100, className: 'ca-mcode-number',
+                'aria-label': t.reviewEverySteps, value: reviewEverySteps,
+                disabled: disabled,
+                onChange: function (event) { onPickSteps(event.target.value) },
+              }),
+              h('span', { className: 'ca-mcode-unit' }, t.stepsUnit)))
+          : null),
+      h('details', { className: 'ca-mcode-advanced', 'data-advisor-advanced': 'true' },
+        h('summary', { className: 'ca-mcode-advanced-summary' }, t.advancedSettings),
+        h('div', { className: 'ca-mcode-advanced-body' },
 
       // 2. 顾问模型 + 测活 + 推理强度
       h('div', { className: 'ca-section' },
@@ -869,7 +910,7 @@ function createAdvisorSection(deps) {
           }, statsState.status === 'loading'
             ? t.statsLoading
             : (statsState.status === 'idle' ? t.statsLoadBtn : t.statsRefreshBtn))),
-        renderStatsBody(t, statsState)),
+        renderStatsBody(t, statsState)))),
 
       failed ? h('div', { className: 'ca-error' }, t.failed) : null,
       h('div', { className: 'ca-notice' }, t.notice))

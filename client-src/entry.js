@@ -298,7 +298,7 @@ function register(ctx) {
     }
 
     var AdvisorSection = createAdvisorSection(sharedDeps)
-    var AdvisorCapsule = createAdvisorCapsule(sharedDeps)
+    var advisorMenu = createAdvisorModelMenu(sharedDeps)
 
     slots.inject('settings.section', function () {
       return slots.register({
@@ -311,15 +311,19 @@ function register(ctx) {
       }, AdvisorSection)
     })
 
-    slots.inject('conversation.input.right', function () {
+    slots.inject('conversation.input.model.options', function () {
       return slots.register({
-        name: 'conversation.input.right',
+        name: 'conversation.input.model.options',
         id: 'consult-advisor',
         order: 30,
-        label: function () { return TEXT[pickLang((function () {
-          try { return handles.locale.getSnapshot().active } catch (_error) { return 'zh' }
-        })())].capsuleLabel },
-      }, AdvisorCapsule)
+      }, advisorMenu.AdvisorModelMenuRow)
+    })
+
+    slots.inject('conversation.input.model.pane', function () {
+      return slots.register({
+        name: 'conversation.input.model.pane',
+        key: ADVISOR_MODEL_MENU_KEY,
+      }, advisorMenu.AdvisorModelPane)
     })
   })
 

@@ -21,7 +21,7 @@ const PARTS = [
   'client-src/catalog.js',
   'client-src/browser.js',
   'client-src/settings-section.js',
-  'client-src/composer-capsule.js',
+  'client-src/model-menu.js',
   'client-src/review-row.js',
   'client-src/entry.js',
 ]

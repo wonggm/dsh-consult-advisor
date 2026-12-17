@@ -16,7 +16,17 @@ window.__ModuleLoader__.load({
       zh: {
         nav: '顾问',
         title: '顾问',
-        description: '把任意两个模型组成「主力 + 顾问」搭档。支持节点把关、疑难会诊与定时巡检三种模式；顾问只给建议，不改文件、不跑命令。',
+        description: '让另一个模型担任顾问，审阅主模型的工作并给出建议。开启后，在模型菜单中选择顾问；选一个比主模型更强的模型效果更好。',
+        advisorBeta: 'Beta',
+        whenJoins: '顾问何时加入',
+        whenJoinsDesc: '选择顾问查看主模型工作的时机。',
+        whenJoinsInfo: '主模型主动询问时：由主模型在需要时请你选定的顾问审阅。定期审阅：运行时每隔固定步数自动请顾问查看进展并给出建议。',
+        modeAsk: '主模型主动询问时',
+        modeRegular: '定期审阅',
+        modeHardCases: '仅在卡住或重要决策时',
+        advisorNone: '无',
+        selectHint: '建议选更强的模型',
+        advancedSettings: '高级设置',
         enabled: '启用顾问',
         enabledHint: '关闭后暂停顾问，上次选择的顾问模型与推理强度会自动保留，重新打开即恢复。',
         model: '顾问模型',
@@ -233,7 +243,17 @@ window.__ModuleLoader__.load({
       en: {
         nav: 'Advisor',
         title: 'Advisor',
-        description: 'Pair any main model with any advisor model — lightweight + strong or cross-vendor dual strong models. The advisor only advises; it never edits files or runs commands.',
+        description: 'Another model acts as an advisor: it reviews the main model’s work and gives advice. When on, pick the advisor in the model menu; a model stronger than the main model works best.',
+        advisorBeta: 'Beta',
+        whenJoins: 'When the advisor joins',
+        whenJoinsDesc: 'Choose when the advisor looks at the main model’s work.',
+        whenJoinsInfo: 'When the main model asks: the main model asks your chosen advisor for a review when needed. Regular reviews: the runtime asks the advisor to review progress and give advice every fixed number of steps.',
+        modeAsk: 'When the main model asks',
+        modeRegular: 'Regular reviews',
+        modeHardCases: 'Only when stuck or at key decisions',
+        advisorNone: 'None',
+        selectHint: 'Pick a stronger model',
+        advancedSettings: 'Advanced settings',
         enabled: 'Enable advisor',
         enabledHint: 'Turning this off pauses consultations while remembering your last advisor model and effort.',
         model: 'Advisor model',
@@ -522,69 +542,6 @@ window.__ModuleLoader__.load({
       '.ca-inlinePicker{display:flex;flex-direction:column;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:var(--dsw-radius-md,10px);overflow:hidden;max-height:300px;background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.02))}',
       '.ca-error{color:var(--dsw-alias-state-error-primary,#c33);font-size:12px}',
 
-      // ---- 对话框底部工具栏胶囊（对齐 dsh-image-gen：conversation.input.right） ----
-      '.ca-capsuleWrap{position:relative;display:inline-flex;align-items:center;height:28px;min-width:0;max-width:100%}',
-      '.ca-capsule{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px 0 8px;border:1px solid var(--dsw-alias-border-l2,#e5e7eb);border-radius:14px;background:var(--dsw-alias-bg-layer-3,#fff);color:var(--dsw-alias-label-secondary,#4b5563);font:inherit;font-size:13px;line-height:20px;cursor:pointer;transition:border-color .15s,background .15s,color .15s;-webkit-user-select:none;user-select:none}',
-      '.ca-capsule:hover:not(:disabled){border-color:var(--dsw-alias-label-dimmed,#9ca3af);color:var(--dsw-alias-label-primary,#111827)}',
-      '.ca-capsule:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c78ff);outline-offset:1px}',
-      '.ca-capsule:disabled{opacity:.5;cursor:not-allowed}',
-      '.ca-capsule[aria-expanded="true"]{border-color:var(--dsw-alias-state-business-primary,#4c78ff);color:var(--dsw-alias-label-primary,#111827)}',
-      '.ca-capsule[data-state="on"]{border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4c78ff) 38%,var(--dsw-alias-border-l2,#e5e7eb));color:var(--dsw-alias-label-primary,#111827)}',
-      '.ca-capsule[data-state="on"]:hover:not(:disabled),.ca-capsule[data-state="on"][aria-expanded="true"]{border-color:var(--dsw-alias-state-business-primary,#4c78ff)}',
-      '.ca-capsule[data-state="warn"]{border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#f59e0b) 55%,var(--dsw-alias-border-l2,#e5e7eb));color:var(--dsw-alias-state-warn-label,var(--dsw-alias-state-warn-primary,#d97706))}',
-      '.ca-capsuleIcon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;color:var(--dsw-alias-label-tertiary,#6b7280);transition:color .15s}',
-      '.ca-capsule[data-state="on"] .ca-capsuleIcon,.ca-capsule[aria-expanded="true"] .ca-capsuleIcon{color:var(--dsw-alias-state-business-primary,#4c78ff)}',
-      '.ca-capsule[data-state="warn"] .ca-capsuleIcon{color:var(--dsw-alias-state-warn-primary,#f59e0b)}',
-      '.ca-capsuleProvider{display:inline-flex;align-items:center;gap:4px;max-width:150px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.ca-capsuleLabel{flex:none;white-space:nowrap}',
-      '.ca-capsuleModel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary,#6b7280);font-size:12px}',
-      '.ca-capsuleCaret{flex:none;display:inline-flex;align-items:center;justify-content:center;transition:transform .15s}',
-      '.ca-capsuleCaretOpen{transform:rotate(180deg)}',
-      '@container (max-width:700px){.ca-capsuleCaret{display:none}.ca-capsule{padding:0 7px 0 6px}}',
-      '@container (max-width:520px){.ca-capsuleModel{display:none}}',
-
-      // ---- 胶囊弹出菜单（对齐 dsh-image-gen .dsh-ig-pill-menu） ----
-      '.ca-popover{position:fixed;z-index:1000;box-sizing:border-box;min-width:min(276px,calc(100vw - 24px));width:min(392px,calc(100vw - 24px));max-height:min(450px,calc(100vh - 48px));display:flex;flex-direction:column;padding:6px;border:1px solid var(--dsw-alias-border-l2,#e5e7eb);border-radius:12px;background:var(--dsw-alias-bg-layer-3,#fff);box-shadow:0 12px 32px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.08);color:var(--dsw-alias-label-primary,#111827);overflow:hidden;animation:ca-pop-in .14s ease-out;--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2,rgba(127,127,127,.3));--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2,rgba(127,127,127,.5))}',
-      '.ca-popHeader{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 6px;border-bottom:.5px solid var(--dsw-alias-border-l2,#e5e7eb)}',
-      '.ca-popHeaderLeft{display:flex;align-items:center;gap:6px;min-width:0;flex:1}',
-      '.ca-popBackBtn{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12.5px;font-weight:600;padding:3px 6px 3px 2px;border-radius:8px;cursor:pointer}',
-      '.ca-popBackBtn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.1))}',
-      '.ca-popTitle{font-size:11px;line-height:16px;font-weight:600;color:var(--dsw-alias-label-tertiary,#6b7280);white-space:nowrap}',
-      '.ca-popBadge{font-size:11px;line-height:16px;padding:1px 7px;border-radius:999px;font-weight:500;white-space:nowrap;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.1));color:var(--dsw-alias-label-secondary,#6b7280)}',
-      '.ca-popBadge[data-state="on"]{background:rgba(76,120,255,.1);color:var(--dsw-alias-state-business-primary,#4c78ff)}',
-      '.ca-popBadge[data-state="warn"]{background:var(--dsw-alias-state-warn-tertiary,rgba(245,158,11,.14));color:var(--dsw-alias-state-warn-label,var(--dsw-alias-state-warn-primary,#d97706))}',
-      '.ca-popHeaderRight{flex:none;display:inline-flex;align-items:center;gap:6px}',
-      '.ca-popBody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 0 2px;display:flex;flex-direction:column;gap:4px}',
-      '.ca-pillOptionRow{display:flex;align-items:center;gap:4px;border-radius:8px}',
-      '.ca-pillOption{display:flex;flex:1;min-width:0;align-items:center;gap:9px;padding:7px 8px;border:0;border-radius:8px;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background .12s}',
-      '.ca-pillOption:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#f3f4f6)}',
-      '.ca-pillOption:disabled{opacity:.6;cursor:default}',
-      '.ca-pillOption:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c78ff);outline-offset:-2px}',
-      '.ca-pillOptionActive{background:rgba(76,120,255,.1)}',
-      '.ca-pillDot{flex:none;width:7px;height:7px;border-radius:50%}',
-      '.ca-pillDotOk{background:#22c55e}',
-      '.ca-pillDotMissing{background:#9ca3af}',
-      '.ca-pillDotWarn{background:#f59e0b}',
-      '.ca-pillDotNeutral{background:var(--dsw-alias-state-business-primary,#4c78ff)}',
-      '.ca-pillOptionText{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
-      '.ca-pillOptionName{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-primary,#111827);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.ca-pillOptionSub{font-size:11px;color:var(--dsw-alias-label-tertiary,#6b7280);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.ca-popModelActions{flex:none;display:inline-flex;align-items:center;gap:4px;padding-right:4px}',
-      '.ca-popMiniBtn{border:1px solid var(--dsw-alias-border-l2,#e5e7eb);background:transparent;color:var(--dsw-alias-label-secondary,#4b5563);font:inherit;font-size:11px;line-height:16px;font-weight:500;padding:2px 8px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s,color .12s}',
-      '.ca-popMiniBtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#f3f4f6);color:var(--dsw-alias-label-primary,#111827)}',
-      '.ca-popMiniBtn:disabled{opacity:.45;cursor:default}',
-      '.ca-popMiniBtnPrimary{border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4c78ff) 45%,transparent);background:rgba(76,120,255,.1);color:var(--dsw-alias-state-business-primary,#4c78ff)}',
-      '.ca-popSection{display:flex;flex-direction:column;gap:5px;padding:6px 6px 4px;border-top:.5px solid var(--dsw-alias-border-l2,#e5e7eb)}',
-      '.ca-popSectionHead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#6b7280);font-weight:600}',
-      '.ca-popSeg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:2px;border-radius:8px;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.08))}',
-      '.ca-popSegTwo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:2px;border-radius:8px;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.08))}',
-      '.ca-popSegBtn{border:0;background:transparent;color:var(--dsw-alias-label-secondary,#6b7280);font:inherit;font-size:12px;line-height:18px;font-weight:500;padding:4px 6px;border-radius:6px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;text-align:center;transition:background .12s,color .12s}',
-      '.ca-popSegBtn:hover:not(:disabled){color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}',
-      '.ca-popSegBtn[data-active="true"]{background:var(--dsw-alias-bg-layer-3,#fff);color:var(--dsw-alias-state-business-primary,#4c78ff);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}',
-      '.ca-popSegBtn:disabled{opacity:.45;cursor:default}',
-      '.ca-popFooter{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px 2px;border-top:.5px solid var(--dsw-alias-border-l2,#e5e7eb);font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#6b7280);font-variant-numeric:tabular-nums}',
-      '.ca-popPickerWrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}',
-
       // ---- 共用模型浏览器列表样式 ----
       '.ca-menuSticky{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;padding:6px 4px;border-bottom:.5px solid var(--dsw-alias-border-l2,#e5e7eb)}',
       '.ca-menuList{flex:1 1 auto;min-height:48px;overflow-y:auto;padding:4px 0 2px}',
@@ -600,9 +557,6 @@ window.__ModuleLoader__.load({
       '.ca-menuEffortPill[data-selected="true"]{background:rgba(76,120,255,.1);color:var(--dsw-alias-state-business-primary,#4c78ff);font-weight:600;border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4c78ff) 45%,transparent)}',
       '.ca-menuEffortPill:disabled{opacity:.45;cursor:default}',
       '.ca-hStrip{display:flex;align-items:center;gap:2px;min-width:0}',
-      '.ca-popover .ca-effortStrip{flex-wrap:wrap;row-gap:0}',
-      '.ca-popover .ca-effortStrip .ca-menuEffortBar{flex:1 1 100%;flex-wrap:wrap;overflow:visible;row-gap:4px}',
-      '.ca-popover .ca-effortStrip .ca-scrollBtn{display:none}',
       '.ca-scrollBtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:22px;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary,#777);cursor:pointer;font-size:13px;line-height:1;padding:0}',
       '.ca-scrollBtn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));color:inherit}',
       '.ca-menuTabs{flex:1;min-width:0;display:flex;flex-wrap:nowrap;align-items:center;gap:4px;overflow-x:auto;overflow-y:hidden;padding:2px 0;--dsh-scrollbar-width:4px}',
@@ -653,6 +607,73 @@ window.__ModuleLoader__.load({
       '.ca-activityRow[data-activity="quiet"] .ca-activityState{color:var(--dsw-alias-state-warning,#9a6700)}',
       '.ca-activityMeta{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary,#4b5563);font-variant-numeric:tabular-nums}',
       '.ca-activityTimeout{color:var(--dsw-alias-state-danger,#b42318);font-size:11px}',
+
+      // ---- MiniMax Code-style Advisor settings (neutral semantic tokens, Beta badge, compact rows) ----
+      '.ca-mcode-card{display:flex;flex-direction:column;margin:0 0 8px;padding:2px 0;color:var(--dsw-alias-label-primary,inherit)}',
+      '.ca-mcode-row{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:11px 2px}',
+      '.ca-mcode-copy{min-width:0;flex:1 1 auto}',
+      '.ca-mcode-title-line,.ca-mcode-label-line{display:flex;align-items:center;gap:6px}',
+      '.ca-mcode-title{font-size:14px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary,inherit)}',
+      '.ca-mcode-beta{display:inline-flex;align-items:center;height:16px;padding:0 5px;border:1px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));border-radius:4px;color:var(--dsw-alias-label-secondary,#666);font-size:10px;line-height:14px;font-weight:500;letter-spacing:.01em}',
+      '.ca-mcode-desc{margin-top:4px;max-width:640px;color:var(--dsw-alias-label-tertiary,#8a8a8a);font-size:12px;line-height:18px}',
+      '.ca-mcode-divider{height:.5px;margin:0 2px;background:var(--dsw-alias-border-l1,rgba(127,127,127,.16))}',
+      '.ca-mcode-label{font-size:13px;line-height:18px;font-weight:500;color:var(--dsw-alias-label-primary,inherit)}',
+      '.ca-mcode-hint{margin-top:3px;max-width:560px;color:var(--dsw-alias-label-tertiary,#8a8a8a);font-size:12px;line-height:18px}',
+      '.ca-mcode-info{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:1px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));border-radius:50%;color:var(--dsw-alias-label-tertiary,#8a8a8a);font:600 10px/1 var(--dsw-font-sans,sans-serif);cursor:help}',
+      '.ca-mcode-info:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff));outline-offset:2px}',
+      '.ca-mcode-select{box-sizing:border-box;width:168px;flex:0 0 auto;height:32px;padding:0 24px 0 9px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.24));border-radius:var(--dsw-radius-sm,6px);outline:none;background:var(--dsw-alias-bg-layer-2,transparent);color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12px;line-height:18px;text-overflow:ellipsis;cursor:pointer}',
+      '.ca-mcode-select:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff))}',
+      '.ca-mcode-select:disabled{opacity:.5;cursor:default}',
+      '.ca-mcode-steps{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}',
+      '.ca-mcode-number{box-sizing:border-box;width:72px;height:32px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.24));border-radius:var(--dsw-radius-sm,6px);outline:none;background:transparent;color:inherit;font:inherit;font-size:13px;line-height:18px;text-align:right;font-variant-numeric:tabular-nums}',
+      '.ca-mcode-number:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff))}',
+      '.ca-mcode-number:disabled{opacity:.5;cursor:default}',
+      '.ca-mcode-unit{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8a8a8a)}',
+      '.ca-mcode-advanced{display:block;margin-top:6px;border-top:.5px solid var(--dsw-alias-border-l1,rgba(127,127,127,.16))}',
+      '.ca-mcode-advanced-summary{display:flex;align-items:center;gap:5px;padding:12px 2px;color:var(--dsw-alias-label-secondary,#666);font-size:13px;line-height:20px;font-weight:500;cursor:pointer;user-select:none;list-style:none}',
+      '.ca-mcode-advanced-summary::-webkit-details-marker{display:none}',
+      '.ca-mcode-advanced-summary::before{content:"›";display:inline-block;width:10px;color:var(--dsw-alias-label-tertiary,#8a8a8a);font-size:16px;line-height:16px;transition:transform .12s ease}',
+      '.ca-mcode-advanced[open] .ca-mcode-advanced-summary::before{transform:rotate(90deg)}',
+      '.ca-mcode-advanced-summary:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff));outline-offset:-2px;border-radius:4px}',
+      '.ca-mcode-advanced-body{display:flex;flex-direction:column;gap:14px;padding:0 0 6px}',
+
+      // ---- Advisor inside DSH's composer model menu (MiniMax Code menu geometry) ----
+      '.ca-mmRow{box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;min-width:100%;height:34px;margin:0;padding:0 8px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px;line-height:20px;font-weight:400;text-align:left;cursor:pointer}',
+      '.ca-mmRow:hover:not(:disabled),.ca-mmRow:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}',
+      '.ca-mmRow:disabled{color:var(--dsw-alias-label-dimmed,#aaa);cursor:default}',
+      '.ca-mmRow[data-state="off"] .ca-mmRowDetail{color:var(--dsw-alias-label-caption,#9ca3af)}',
+      '.ca-mmRow[data-state="warn"] .ca-mmRowDetail{color:var(--dsw-alias-state-warn-label,#d97706)}',
+      '.ca-mmIcon{flex:0 0 auto;color:var(--dsw-alias-label-secondary,#666)}',
+      '.ca-mmRow:disabled .ca-mmIcon{color:inherit}',
+      '.ca-mmRowLabel{flex:0 0 auto;white-space:nowrap}',
+      '.ca-mmRowDetail{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:var(--dsw-alias-label-tertiary,#8a8a8a)}',
+      '.ca-mmRowChevron{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary,#8a8a8a)}',
+      '.ca-mmPane{display:flex;flex-direction:column;gap:2px;width:100%;min-width:0;color:var(--dsw-alias-label-primary,inherit);font-size:13px;line-height:20px}',
+      '.ca-mmPaneHead{display:flex;flex-direction:column;gap:1px;padding:4px 8px 5px}',
+      '.ca-mmPaneTitle{font-size:12px;line-height:17px;font-weight:500;color:var(--dsw-alias-label-secondary,#666)}',
+      '.ca-mmPaneHint{font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999)}',
+      '.ca-mmSearch{box-sizing:border-box;width:calc(100% - 8px);margin:0 4px 4px;height:26px;padding:0 7px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.06));color:inherit;font:inherit;font-size:12px;line-height:18px}',
+      '.ca-mmSearch::placeholder{color:var(--dsw-alias-label-caption,#aaa)}',
+      '.ca-mmSearch:focus-visible{box-shadow:0 0 0 1px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff))}',
+      '.ca-mmList{display:flex;flex-direction:column;gap:0;min-width:0}',
+      '.ca-mmGroup{display:flex;flex-direction:column;min-width:0}',
+      '.ca-mmGroupLabel{padding:6px 8px 2px;color:var(--dsw-alias-label-tertiary,#8a8a8a);font-size:11px;line-height:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.ca-mmOption{box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;min-height:30px;padding:4px 8px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:transparent;color:inherit;font:inherit;font-weight:400;text-align:left;cursor:pointer}',
+      '.ca-mmOption:hover:not(:disabled),.ca-mmOption:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}',
+      '.ca-mmOption:disabled{opacity:.5;cursor:default}',
+      '.ca-mmNone{border-bottom:.5px solid var(--dsw-alias-border-l1,rgba(127,127,127,.14));border-radius:var(--dsw-radius-md,8px) var(--dsw-radius-md,8px) 0 0}',
+      '.ca-mmOptionCopy{display:flex;flex:1 1 auto;min-width:0;flex-direction:column}',
+      '.ca-mmOptionName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px}',
+      '.ca-mmCheck{display:grid;flex:0 0 14px;place-items:center;color:var(--dsw-alias-label-primary,inherit)}',
+      '.ca-mmState{padding:7px 8px;color:var(--dsw-alias-label-tertiary,#999);font-size:12px;line-height:18px}',
+      '.ca-mmEffort{display:flex;flex-direction:column;margin-top:3px;padding-top:2px;border-top:.5px solid var(--dsw-alias-border-l1,rgba(127,127,127,.14))}',
+      '.ca-mmEfforts{display:flex;flex-wrap:wrap;gap:3px;padding:2px 5px 5px}',
+      '.ca-mmEffortOption{display:inline-flex;align-items:center;gap:3px;min-height:26px;padding:2px 7px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:transparent;color:var(--dsw-alias-label-secondary,#666);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
+      '.ca-mmEffortOption:hover:not(:disabled),.ca-mmEffortOption:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}',
+      '.ca-mmEffortOption[aria-checked="true"]{color:var(--dsw-alias-label-primary,inherit)}',
+      '.ca-mmEffortOption .ca-mmCheck{flex-basis:12px}',
+      '.ca-mmEffortOption:disabled{opacity:.5;cursor:default}',
+      '.ca-mmCurrent{padding:5px 8px 3px;border-top:.5px solid var(--dsw-alias-border-l1,rgba(127,127,127,.14));color:var(--dsw-alias-label-tertiary,#8a8a8a);font-size:11px;line-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     ].join('')
 
     function ensureCss() {
@@ -1777,23 +1798,64 @@ window.__ModuleLoader__.load({
         }
 
         return h('div', { className: 'ca-card' },
-          // 1. 状态总览卡 + 全局开关
-          h('div', { className: 'ca-heroCard', 'data-state': heroState },
-            h('div', { className: 'ca-heroLeft' },
-              h('span', { className: 'ca-statusDot', 'data-state': heroState, 'aria-hidden': 'true' }),
-              h('div', null,
-                h('div', { className: 'ca-title' }, heroTitle),
-                h('div', { className: 'ca-hint' }, unavailable ? t.unavailable : t.enabledHint))),
-            h('button', {
-              type: 'button',
-              className: 'ca-switch',
-              role: 'switch',
-              'aria-checked': enabled,
-              'data-on': enabled ? 'true' : 'false',
-              'aria-label': t.enabled,
-              disabled: disabled,
-              onClick: onToggle,
-            }, h('span', { className: 'ca-knob' }))),
+          // Primary settings follow MiniMax Code: Advisor + Beta, switch, join mode, interval.
+          h('div', { className: 'ca-mcode-card', 'data-advisor-settings': 'true' },
+            h('div', { className: 'ca-mcode-row ca-mcode-advisor-row' },
+              h('div', { className: 'ca-mcode-copy' },
+                h('div', { className: 'ca-mcode-title-line' },
+                  h('span', { className: 'ca-mcode-title' }, t.title),
+                  h('span', { className: 'ca-mcode-beta', 'data-advisor-beta': 'true' }, t.advisorBeta)),
+                h('div', { className: 'ca-mcode-desc' }, unavailable ? t.unavailable : t.description)),
+              h('button', {
+                type: 'button',
+                className: 'ca-switch ca-mcode-switch',
+                role: 'switch',
+                'aria-checked': enabled,
+                'data-on': enabled ? 'true' : 'false',
+                'data-advisor-enable': 'true',
+                'aria-label': t.enabled,
+                disabled: disabled,
+                onClick: onToggle,
+              }, h('span', { className: 'ca-knob' }))),
+            enabled
+              ? h('div', { className: 'ca-mcode-divider', 'aria-hidden': 'true' })
+              : null,
+            enabled
+              ? h('div', { className: 'ca-mcode-row', 'data-advisor-mode-row': 'true' },
+                h('div', { className: 'ca-mcode-copy' },
+                  h('div', { className: 'ca-mcode-label-line' },
+                    h('span', { className: 'ca-mcode-label' }, t.whenJoins),
+                    h('span', { className: 'ca-mcode-info', role: 'img', tabIndex: 0, title: t.whenJoinsInfo, 'aria-label': t.whenJoinsInfo }, 'i')),
+                  h('div', { className: 'ca-mcode-hint' }, t.whenJoinsDesc)),
+                h('select', {
+                  className: 'ca-mcode-select',
+                  'aria-label': t.whenJoins,
+                  'data-advisor-mode': strategy,
+                  value: strategy === 'proactive' ? 'proactive' : (strategy === 'breakthrough' ? 'breakthrough' : 'minimax'),
+                  disabled: disabled,
+                  onChange: function (event) { onPickStrategy(event.target.value) },
+                },
+                h('option', { value: 'minimax' }, t.modeAsk),
+                h('option', { value: 'proactive' }, t.modeRegular),
+                h('option', { value: 'breakthrough' }, t.modeHardCases)))
+              : null,
+            enabled && strategy === 'proactive'
+              ? h('div', { className: 'ca-mcode-row', 'data-proactive-steps': 'true' },
+                h('div', { className: 'ca-mcode-copy' },
+                  h('div', { className: 'ca-mcode-label' }, t.reviewEverySteps),
+                  h('div', { className: 'ca-mcode-hint' }, t.reviewEveryStepsHint)),
+                h('span', { className: 'ca-mcode-steps' },
+                  h('input', {
+                    type: 'number', min: 1, max: 100, className: 'ca-mcode-number',
+                    'aria-label': t.reviewEverySteps, value: reviewEverySteps,
+                    disabled: disabled,
+                    onChange: function (event) { onPickSteps(event.target.value) },
+                  }),
+                  h('span', { className: 'ca-mcode-unit' }, t.stepsUnit)))
+              : null),
+          h('details', { className: 'ca-mcode-advanced', 'data-advisor-advanced': 'true' },
+            h('summary', { className: 'ca-mcode-advanced-summary' }, t.advancedSettings),
+            h('div', { className: 'ca-mcode-advanced-body' },
 
           // 2. 顾问模型 + 测活 + 推理强度
           h('div', { className: 'ca-section' },
@@ -2148,763 +2210,240 @@ window.__ModuleLoader__.load({
               }, statsState.status === 'loading'
                 ? t.statsLoading
                 : (statsState.status === 'idle' ? t.statsLoadBtn : t.statsRefreshBtn))),
-            renderStatsBody(t, statsState)),
+            renderStatsBody(t, statsState)))),
 
           failed ? h('div', { className: 'ca-error' }, t.failed) : null,
           h('div', { className: 'ca-notice' }, t.notice))
       }
     }
 
-    // ---- client-src/composer-capsule.js ----
-    // consult-advisor 输入框工具栏胶囊与悬浮控制面板（由 scripts/build-client.mjs 拼入 client.js）。
+    // ---- client-src/model-menu.js ----
+    // Advisor entry inside DSH's composer model menu.
+    // The entry follows MiniMax Code's shipped menu: the root row shows "Advisor" plus
+    // the current choice, and a detail pane contains None, provider-grouped models, and effort.
 
-    function createAdvisorCapsule(deps) {
+    var ADVISOR_MODEL_MENU_KEY = 'consult-advisor'
+
+    function renderAdvisorMenuIcon(h, size) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': 'true',
+        className: 'ca-mmIcon',
+      },
+      h('circle', { cx: 10, cy: 10, r: 7, stroke: 'currentColor', strokeOpacity: '.28', strokeWidth: 2.2 }),
+      h('path', { d: 'M10 3a7 7 0 0 1 7 7', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round' }))
+    }
+
+    function renderAdvisorMenuChevron(h) {
+      return h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+        h('path', { d: 'M6 3.5L10.5 8 6 12.5', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+    }
+
+    function renderAdvisorCheck(h, checked) {
+      return h('span', { className: 'ca-mmCheck', 'aria-hidden': 'true' },
+        checked === true
+          ? h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none' },
+            h('path', { d: 'M3.2 8.2l3.1 3.1 6.5-6.8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+          : null)
+    }
+
+    function createAdvisorModelMenu(deps) {
       var h = deps.h
       var useState = deps.useState
       var useEffect = deps.useEffect
-      var useLayoutEffect = deps.useLayoutEffect
-      var useRef = deps.useRef
       var useLang = deps.useLang
       var useForm = deps.useForm
       var useRemoteReady = deps.useRemoteReady
       var getForm = deps.getForm
       var loadCatalog = deps.loadCatalog
-      var fetchStats = deps.fetchStats
       var valueOf = deps.valueOf
       var mutateOps = deps.mutateOps
-      var write = deps.write
-      var createPortal = deps.createPortal
-      var renderCatalogBrowser = deps.renderCatalogBrowser
-      var renderEffortStrip = deps.renderEffortStrip
 
-      function renderBotIcon() {
-        return h('svg', {
-          viewBox: '0 0 16 16',
-          width: 13,
-          height: 13,
-          fill: 'none',
-          'aria-hidden': 'true',
-        },
-        h('rect', { x: 2.5, y: 4.5, width: 11, height: 8.5, rx: 2.5, stroke: 'currentColor', strokeWidth: 1.5 }),
-        h('path', { d: 'M8 2v2.5M6 8.5h.01M10 8.5h.01M6.2 10.7h3.6', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }))
-      }
-
-      function renderCaretIcon() {
-        return h('svg', {
-          viewBox: '0 0 16 16',
-          width: 10,
-          height: 10,
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 2,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-          'aria-hidden': 'true',
-        },
-        h('path', { d: 'M4 10l4-4 4 4' }))
-      }
-
-      return function AdvisorCapsule(props) {
-        var isSubagent = false
-        var sessionId = props && typeof props.sessionId === 'string' ? props.sessionId : ''
-        if (props !== undefined && props !== null && typeof props.useSession === 'function') {
-          try {
-            isSubagent = props.useSession(function (s) {
-              return s !== null && s !== undefined && s.subagent !== null && s.subagent !== undefined
-            }) === true
-          } catch (_error) {}
-        }
-
+      /** Root-menu row, rendered by the host below Model and Effort. */
+      function AdvisorModelMenuRow(props) {
         var t = useLang()
         var snapshot = useForm()
-        var remoteReady = useRemoteReady()
         var value = valueOf(snapshot)
-        var form = getForm()
-        var writable = snapshot === undefined || snapshot === null || snapshot.writable !== false
-        var unavailable = snapshot !== undefined && snapshot !== null && snapshot.status === 'unavailable'
-        var locked = (props !== undefined && props !== null && props.locked === true) || !writable || unavailable
-
+        if (snapshot === null || snapshot === undefined || snapshot.status === 'unavailable') return null
+        var route = resolveAdvisorRoute(value)
         var enabled = value.enabled === true
-        var resolvedRoute = resolveAdvisorRoute(value)
-        var provider = resolvedRoute.provider
-        var model = resolvedRoute.model
+        var detail = !enabled ? t.menuOff : (route.model !== '' ? route.model : t.menuNone)
+        var locked = props.locked === true || snapshot.writable === false || snapshot.status === 'loading'
+        return h('button', {
+          type: 'button',
+          role: 'menuitem',
+          className: 'ca-mmRow',
+          'data-advisor-model-menu': 'true',
+          'data-model-menu-pane': ADVISOR_MODEL_MENU_KEY,
+          'data-state': enabled ? (route.model !== '' ? 'on' : 'warn') : 'off',
+          'aria-haspopup': 'menu',
+          'aria-label': t.capsuleLabel + ': ' + detail,
+          disabled: locked || typeof props.openPane !== 'function',
+          onClick: function () {
+            if (locked || typeof props.openPane !== 'function') return
+            props.openPane({ key: ADVISOR_MODEL_MENU_KEY, title: t.menuPick })
+          },
+        },
+        renderAdvisorMenuIcon(h, 16),
+        h('span', { className: 'ca-mmRowLabel' }, t.capsuleLabel),
+        h('span', { className: 'ca-mmRowDetail' }, detail),
+        h('span', { className: 'ca-mmRowChevron' }, renderAdvisorMenuChevron(h)))
+      }
+
+      /** Detail pane: None, provider-grouped models, then effort for the chosen model. */
+      function AdvisorModelPane(props) {
+        var t = useLang()
+        var snapshot = useForm()
+        var value = valueOf(snapshot)
+        var remoteReady = useRemoteReady()
+        var catalogHook = useState({ status: 'idle', groups: [], error: undefined })
+        var catalog = catalogHook[0]
+        var setCatalog = catalogHook[1]
+        var queryHook = useState('')
+        var query = queryHook[0]
+        var setQuery = queryHook[1]
+        var busyHook = useState(false)
+        var busy = busyHook[0]
+        var setBusy = busyHook[1]
+        var form = getForm()
+        var route = resolveAdvisorRoute(value)
+        var provider = route.provider
+        var model = route.model
         var effort = typeof value.reasoningEffort === 'string' ? value.reasoningEffort : ''
-        var strategy = value.strategy === 'breakthrough' || value.strategy === 'proactive' ? value.strategy : 'minimax'
-        var reviewEverySteps = typeof value.reviewEverySteps === 'number' && Number.isFinite(value.reviewEverySteps) && value.reviewEverySteps >= 1
-          ? Math.min(100, Math.round(value.reviewEverySteps))
-          : 10
-        var scopeMode = value.scope === 'selected' ? 'selected' : 'all'
-        var mainModels = normalizeStringList(value.mainModels)
-        // 交付前收尾审阅开关（与设置页同一个 finalReview 字段，默认开启）。
-        var finalReview = value.finalReview !== false
-
-        var openState = useState(false)
-        var open = openState[0]
-        var setOpen = openState[1]
-        var paneState = useState('home')
-        var pane = paneState[0]
-        var setPane = paneState[1]
-        var queryState = useState('')
-        var query = queryState[0]
-        var setQuery = queryState[1]
-        var tabState = useState(null)
-        var selectedTab = tabState[0]
-        var setSelectedTab = tabState[1]
-        var catalogState = useState({ status: 'idle', groups: [], error: undefined })
-        var catalog = catalogState[0]
-        var setCatalog = catalogState[1]
-        var probeState = useState({ status: 'idle', message: '', code: '' })
-        var probe = probeState[0]
-        var setProbe = probeState[1]
-        var statsStateHook = useState({ status: 'idle', data: null })
-        var statsState = statsStateHook[0]
-        var setStatsState = statsStateHook[1]
-        var failState = useState(false)
-        var failed = failState[0]
-        var setFailed = failState[1]
-        var posState = useState(null)
-        var popPos = posState[0]
-        var setPopPos = posState[1]
-
-        var wrapRef = useRef(null)
-        var triggerRef = useRef(null)
-        var popRef = useRef(null)
+        var enabled = value.enabled === true
+        var hasModel = provider !== '' && model !== ''
+        var locked = props.locked === true || busy || snapshot === null || snapshot === undefined
+          || snapshot.writable === false || snapshot.status === 'loading'
 
         useEffect(function () {
-          if (!remoteReady) return
-          if (catalog.status === 'ready' && catalog.groups.length > 0) return
-          if (!open && catalog.status === 'error') return
+          if (!remoteReady || catalog.status === 'ready' || catalog.status === 'loading') return
           var live = true
-          setCatalog(function (prev) {
-            return { status: 'loading', groups: prev.groups, error: undefined }
-          })
+          setCatalog({ status: 'loading', groups: catalog.groups, error: undefined })
           loadCatalog().then(function (next) {
             if (!live) return
-            setCatalog({
-              status: next.error !== undefined ? 'error' : 'ready',
-              groups: next.groups,
-              error: next.error,
-            })
+            setCatalog({ status: next.error !== undefined ? 'error' : 'ready', groups: next.groups, error: next.error })
           })
           return function () { live = false }
-        }, [remoteReady, open])
-
-        useEffect(function () {
-          if (!open || typeof fetchStats !== 'function') return
-          var live = true
-          var timer = null
-          var inFlight = false
-          var hasSuccess = false
-          var refresh = function () {
-            if (!live || inFlight) return
-            inFlight = true
-            fetchStats(sessionId).then(function (result) {
-              if (!live) return
-              if (result && result.ok === true) {
-                var hasSession = Boolean(result.session && typeof result.session === 'object')
-                var target = hasSession ? result.session : result.global
-                if (target && typeof target === 'object') {
-                  hasSuccess = true
-                  setStatsState({ status: 'ready', data: target, scope: hasSession ? 'session' : 'global' })
-                }
-              } else if (!hasSuccess) {
-                setStatsState({ status: 'unavailable', data: null })
-              }
-            }).catch(function () {
-              if (live && !hasSuccess) setStatsState({ status: 'unavailable', data: null })
-            }).then(function () {
-              inFlight = false
-              if (live && typeof setTimeout === 'function') timer = setTimeout(refresh, 1000)
-            })
-          }
-          refresh()
-          return function () {
-            live = false
-            if (timer !== null && typeof clearTimeout === 'function') clearTimeout(timer)
-          }
-        }, [open, sessionId])
-
-        useEffect(function () {
-          if (!open || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return
-          var onMouseDown = function (event) {
-            var target = event.target
-            if (wrapRef.current && typeof wrapRef.current.contains === 'function' && wrapRef.current.contains(target)) return
-            if (popRef.current && typeof popRef.current.contains === 'function' && popRef.current.contains(target)) return
-            setOpen(false)
-            setPane('home')
-            setQuery('')
-          }
-          var onKeyDown = function (event) {
-            if (event.key !== 'Escape') return
-            if (pane !== 'home') {
-              if (query !== '') setQuery('')
-              else {
-                setPane('home')
-                setSelectedTab(null)
-              }
-              return
-            }
-            setOpen(false)
-            if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
-              triggerRef.current.focus()
-            }
-          }
-          document.addEventListener('mousedown', onMouseDown, true)
-          document.addEventListener('keydown', onKeyDown, true)
-          return function () {
-            document.removeEventListener('mousedown', onMouseDown, true)
-            document.removeEventListener('keydown', onKeyDown, true)
-          }
-        }, [open, pane, query])
-
-        useLayoutEffect(function () {
-          if (!open) {
-            setPopPos(null)
-            return
-          }
-          if (typeof window === 'undefined' || !triggerRef.current || typeof triggerRef.current.getBoundingClientRect !== 'function') return
-          var place = function () {
-            if (!triggerRef.current || typeof triggerRef.current.getBoundingClientRect !== 'function') return
-            var rect = triggerRef.current.getBoundingClientRect()
-            var margin = 12
-            var pw = popRef.current && typeof popRef.current.offsetWidth === 'number' && popRef.current.offsetWidth > 0
-              ? popRef.current.offsetWidth
-              : 320
-            var ph = popRef.current && typeof popRef.current.offsetHeight === 'number' && popRef.current.offsetHeight > 0
-              ? popRef.current.offsetHeight
-              : 300
-            var zoom = 1
-            if (typeof window !== 'undefined' && window.document && window.document.documentElement) {
-              var declared = Number.parseFloat(window.document.documentElement.style.getPropertyValue('--dsh-interface-zoom-factor'))
-              if (Number.isFinite(declared) && declared > 0) zoom = declared
-            }
-            var viewWidth = window.innerWidth / zoom
-            var viewHeight = window.innerHeight / zoom
-            var anchorLeft = rect.left / zoom
-            var anchorTop = rect.top / zoom
-            var anchorBottom = rect.bottom / zoom
-            var x = anchorLeft
-            var y = anchorTop - 6 - ph
-            if (y < margin && anchorBottom + 6 + ph <= viewHeight - margin) {
-              y = anchorBottom + 6
-            }
-            x = Math.min(Math.max(x, margin), Math.max(margin, viewWidth - pw - margin))
-            y = Math.min(Math.max(y, margin), Math.max(margin, viewHeight - ph - margin))
-            setPopPos({ left: Math.round(x), top: Math.round(y) })
-          }
-          var onScroll = function (event) {
-            var target = event && event.target
-            if (popRef.current && typeof popRef.current.contains === 'function' && target && popRef.current.contains(target)) return
-            if (triggerRef.current && typeof triggerRef.current.getBoundingClientRect === 'function') {
-              var rect = triggerRef.current.getBoundingClientRect()
-              if (rect.bottom < 0 || rect.top > window.innerHeight) {
-                setOpen(false)
-                return
-              }
-            }
-            place()
-          }
-          place()
-          if (typeof window.addEventListener === 'function') {
-            window.addEventListener('scroll', onScroll, true)
-            window.addEventListener('resize', place)
-          }
-          var ro = typeof ResizeObserver === 'function' && popRef.current ? new ResizeObserver(place) : null
-          if (ro && popRef.current) ro.observe(popRef.current)
-          return function () {
-            if (ro) ro.disconnect()
-            if (typeof window.removeEventListener === 'function') {
-              window.removeEventListener('scroll', onScroll, true)
-              window.removeEventListener('resize', place)
-            }
-          }
-        }, [open, pane, catalog.status, strategy, probe.status, scopeMode, provider, model])
-
-        if (isSubagent) return null
+        }, [remoteReady])
 
         var models = flattenCatalog(catalog.groups)
-        var hasModel = provider !== '' && model !== ''
         var labelInfo = hasModel ? findModelLabel(models, provider, model) : { providerName: '', name: '' }
-        var displayName = labelInfo.name
         var effortChoices = effortsFor(models, provider, model, effort, t.effortDefault)
+        var needle = query.trim().toLowerCase()
+        var groups = []
+        for (var g = 0; g < catalog.groups.length; g += 1) {
+          var group = catalog.groups[g]
+          if (group === null || typeof group !== 'object' || !Array.isArray(group.models)) continue
+          var entries = []
+          for (var m = 0; m < group.models.length; m += 1) {
+            var entry = group.models[m]
+            if (entry === null || typeof entry !== 'object' || typeof entry.id !== 'string') continue
+            var haystack = ((entry.name || entry.id) + ' ' + (group.name || group.id) + ' ' + entry.id).toLowerCase()
+            if (needle !== '' && haystack.indexOf(needle) === -1) continue
+            entries.push(entry)
+          }
+          if (entries.length > 0) groups.push({ id: String(group.id), name: typeof group.name === 'string' ? group.name : String(group.id), models: entries })
+        }
 
-        var capsuleState = !enabled ? 'off' : (hasModel ? 'on' : 'warn')
-        var strategyLabel = strategy === 'proactive'
-          ? t.strategyProactive
-          : (strategy === 'breakthrough' ? t.strategyBreakthrough : t.strategyMinimax)
-
-        var capsuleAria = !enabled
-          ? t.capsuleAriaOff
-          : (hasModel ? t.capsuleAriaOn : t.capsuleAriaNoModel)
-        var capsuleTitle = !enabled
-          ? (hasModel ? t.nav + ': ' + t.menuOff + ' (' + displayName + ')' : t.nav + ': ' + t.menuOff)
-          : (hasModel ? t.nav + ': ' + labelInfo.providerName + ' · ' + displayName + ' · ' + strategyLabel : t.nav + ': ' + t.menuNone)
-
-        var runMutate = function (ops) {
-          setFailed(false)
-          return mutateOps(form, ops).then(function (ok) {
-            if (!ok) setFailed(true)
-            return ok
+        var run = function (ops, closeAfter) {
+          if (locked) return
+          setBusy(true)
+          mutateOps(form, ops).then(function (ok) {
+            setBusy(false)
+            if (!ok) {
+              if (typeof props.reportFailure === 'function') props.reportFailure(t.failed)
+              return
+            }
+            if (closeAfter === true && typeof props.dismiss === 'function') props.dismiss()
           })
         }
 
-        var toggle = function () {
-          if (locked) return
-          if (!enabled && !hasModel) {
-            setPane('model')
-            setQuery('')
-            setSelectedTab(null)
-            return
-          }
-          runMutate([{ op: 'set', path: ['enabled'], value: !enabled }])
+        var chooseNone = function () {
+          run([{ op: 'set', path: ['enabled'], value: false }], true)
         }
 
-        var chooseAdvisorModel = function (entry) {
-          if (locked) return
+        var chooseModel = function (entry) {
           var ops = [
-            { op: 'set', path: ['provider'], value: entry.provider },
+            { op: 'set', path: ['provider'], value: String(entry.provider) },
             { op: 'set', path: ['model'], value: entry.id },
-            { op: 'set', path: ['route'], value: entry.provider + '/' + entry.id },
+            { op: 'set', path: ['route'], value: String(entry.provider) + '/' + entry.id },
             { op: 'set', path: ['enabled'], value: true },
           ]
           if (effort !== '' && entry.reasoning !== null && typeof entry.reasoning === 'object' && Array.isArray(entry.reasoning.efforts)) {
-            var supported = entry.reasoning.efforts.some(function (lvl) { return lvl && lvl.id === effort })
+            var supported = entry.reasoning.efforts.some(function (level) { return level && level.id === effort })
             if (!supported) ops.push({ op: 'set', path: ['reasoningEffort'], value: '' })
           }
-          setProbe({ status: 'idle', message: '', code: '' })
-          setQuery('')
-          setSelectedTab(null)
-          setPane('home')
-          runMutate(ops)
+          run(ops, false)
         }
 
         var chooseEffort = function (nextEffort) {
-          if (locked) return
           var ops = [{ op: 'set', path: ['reasoningEffort'], value: nextEffort }]
           if (!enabled && hasModel) ops.push({ op: 'set', path: ['enabled'], value: true })
-          setProbe({ status: 'idle', message: '', code: '' })
-          runMutate(ops)
+          run(ops, false)
         }
 
-        var chooseStrategy = function (nextStrategy) {
-          if (locked || nextStrategy === strategy) return
-          runMutate([{ op: 'set', path: ['strategy'], value: nextStrategy }])
+        var selectedExists = false
+        for (var s = 0; s < models.length; s += 1) {
+          if (models[s].provider === provider && models[s].id === model) { selectedExists = true; break }
         }
 
-        var chooseSteps = function (preset) {
-          if (locked || preset === reviewEverySteps) return
-          runMutate([{ op: 'set', path: ['reviewEverySteps'], value: preset }])
-        }
-
-        var chooseScope = function (nextScope) {
-          if (locked) return
-          if (nextScope === 'selected' && mainModels.length === 0) {
-            setQuery('')
-            setSelectedTab(null)
-            setPane('main-models')
-          }
-          if (nextScope !== scopeMode) {
-            runMutate([{ op: 'set', path: ['scope'], value: nextScope }])
-          }
-        }
-
-        var toggleFinalReview = function () {
-          if (locked) return
-          runMutate([{ op: 'set', path: ['finalReview'], value: !finalReview }])
-        }
-
-        var toggleMainModel = function (entry) {
-          if (locked) return
-          var key = normalizeKey(entry.provider, entry.id)
-          if (key === '') return
-          var exists = mainModels.indexOf(key) !== -1
-          var nextList = exists
-            ? mainModels.filter(function (item) { return item !== key })
-            : mainModels.concat([key])
-          runMutate([{ op: 'set', path: ['mainModels'], value: nextList }])
-        }
-
-        var runProbe = function () {
-          if (!hasModel || probe.status === 'pending') return
-          setProbe({ status: 'pending', message: t.capsuleTestingShort, code: '' })
-          postProbe({
-            provider: provider,
-            model: model,
-            reasoningEffort: effort,
-          }).then(function (result) {
-            if (result && result.ok === true) {
-              var dur = typeof result.durationMs === 'number' ? formatDurationMs(result.durationMs) : ''
-              var parts = [t.testOk]
-              if (dur !== '') parts.push(dur)
-              if (result.replyPreview) parts.push('"' + result.replyPreview + '"')
-              setProbe({ status: 'ok', message: parts.join(' · '), code: '' })
-              return
-            }
-            if (result && result.status === 'no_endpoint') {
-              setProbe({ status: 'fail', message: t.testNoEndpoint, code: 'no_endpoint' })
-              return
-            }
-            var errCode = result && typeof result.code === 'string' ? result.code : ''
-            var detail = [result && result.reason, errCode, result && result.httpStatus].filter(Boolean).join(' / ')
-            var errDur = result && typeof result.durationMs === 'number' && result.durationMs > 0
-              ? ' · ' + formatDurationMs(result.durationMs)
-              : ''
-            setProbe({ status: 'fail', message: t.testFail + errDur + (detail ? ' · ' + detail : ''), code: errCode })
-          })
-        }
-
-        var toggleOpen = function () {
-          if (props && props.locked === true) return
-          var next = !open
-          setOpen(next)
-          if (next) {
-            setPane(!hasModel && !enabled ? 'home' : 'home')
-            setQuery('')
-            setSelectedTab(null)
-          }
-        }
-
-        var popoverNode = null
-        if (open) {
-          var headerLeft
-          var headerRight
-          var bodyNode
-
-          if (pane === 'model' || pane === 'main-models') {
-            var subTitle = pane === 'model' ? t.menuPick : t.capsuleMainModelsTitle
-            headerLeft = h('button', {
-              type: 'button',
-              className: 'ca-popBackBtn',
-              'data-action': 'capsule-back',
-              onClick: function () {
-                setQuery('')
-                setSelectedTab(null)
-                setPane('home')
-              },
-            },
-            h('span', { 'aria-hidden': 'true' }, '‹'),
-            h('span', null, subTitle))
-
-            headerRight = pane === 'model'
-              ? h('button', {
-                type: 'button',
-                className: 'ca-switch',
-                role: 'switch',
-                'aria-checked': enabled,
-                'aria-label': enabled ? t.menuOffItem : t.menuOnItem,
-                'data-on': enabled ? 'true' : 'false',
-                disabled: locked,
-                onClick: toggle,
-              }, h('span', { className: 'ca-knob' }))
-              : h('span', { className: 'ca-popBadge', 'data-state': mainModels.length > 0 ? 'on' : 'off' },
-                t.capsuleSelectedPrefix + mainModels.length + t.capsuleSelectedSuffix)
-
-            var built = renderCatalogBrowser({
-              t: t,
-              models: models,
-              catalog: catalog,
-              remoteReady: remoteReady,
-              query: query,
-              setQuery: setQuery,
-              selectedTab: selectedTab,
-              setSelectedTab: setSelectedTab,
-              defaultProvider: pane === 'model' ? provider : '',
-              searchPlaceholder: pane === 'model' ? t.searchPlaceholder : t.mainModelsSearch,
-              alwaysShowSearch: true,
-              isSelected: pane === 'model'
-                ? function (entry) { return entry.provider === provider && entry.id === model }
-                : function (entry) { return mainModels.indexOf(normalizeKey(entry.provider, entry.id)) !== -1 },
-              onSelect: pane === 'model' ? chooseAdvisorModel : toggleMainModel,
-              onEscapeClose: function () {
-                setQuery('')
-                setSelectedTab(null)
-                setPane('home')
-              },
+        return h('div', { className: 'ca-mmPane', 'data-advisor-pane': 'true', 'data-busy': busy ? 'true' : 'false' },
+          h('div', { className: 'ca-mmPaneHead' },
+            h('span', { className: 'ca-mmPaneTitle' }, t.menuPick),
+            h('span', { className: 'ca-mmPaneHint' }, t.selectHint)),
+          catalog.status === 'ready' && catalog.groups.length > 4
+            ? h('input', {
+              type: 'text', className: 'ca-mmSearch', value: query, placeholder: t.menuSearch === undefined ? t.menuPick : t.menuSearch,
+              'aria-label': t.menuPick, disabled: busy,
+              onChange: function (event) { setQuery(event.target.value) },
             })
-
-            bodyNode = h('div', { className: 'ca-popPickerWrap', 'data-pane': pane },
-              built.sticky.length > 0 ? h('div', { className: 'ca-menuSticky' }, built.sticky) : null,
-              h('div', { className: 'ca-menuList' }, built.listItems))
-          } else {
-            var statusText = !enabled ? t.menuOff : (hasModel ? t.menuOn : t.menuNone)
-            headerLeft = h('div', { className: 'ca-popHeaderLeft' },
-              h('span', { className: 'ca-capsuleIcon' }, renderBotIcon()),
-              h('span', { className: 'ca-popTitle' }, t.menuPanelTitle),
-              h('span', { className: 'ca-popBadge', 'data-state': capsuleState }, statusText))
-
-            headerRight = h('div', { className: 'ca-popHeaderRight' },
-              h('button', {
-                type: 'button',
-                className: 'ca-switch',
-                role: 'switch',
-                'aria-checked': enabled,
-                'aria-label': enabled ? t.menuOffItem : t.menuOnItem,
-                'data-on': enabled ? 'true' : 'false',
-                disabled: locked,
-                onClick: toggle,
-              }, h('span', { className: 'ca-knob' })))
-
-            var modelTitle = hasModel ? (labelInfo.providerName + ' · ' + labelInfo.name) : t.capsuleModelPlaceholder
-            var modelSub = hasModel ? (provider + '/' + model) : t.menuNotice
-
-            var probeNode = null
-            if (probe.status !== 'idle') {
-              var probeCls = probe.status === 'ok'
-                ? 'ca-probeResult ca-probeOk'
-                : (probe.status === 'fail' ? 'ca-probeResult ca-probeFail' : 'ca-probeResult ca-probePending')
-              probeNode = h('div', { className: probeCls, role: 'status', 'data-probe-status': probe.status },
-                probe.message,
-                probe.code === 'AUX_DISABLED'
-                  ? h('div', { style: { marginTop: '3px', opacity: 0.9 } }, t.auxDisabledHint)
-                  : null)
-            }
-
-            var dotCls = capsuleState === 'on'
-              ? 'ca-pillDot ca-pillDotOk'
-              : (capsuleState === 'warn' ? 'ca-pillDot ca-pillDotWarn' : 'ca-pillDot ca-pillDotMissing')
-
-            bodyNode = h('div', { className: 'ca-popBody', 'data-pane': 'home' },
-              // 当前顾问模型行（对齐 dsh-image-gen .dsh-ig-pill-option-row）+ 一键测活 + 更换
-              h('div', { className: 'ca-pillOptionRow' },
-                h('button', {
-                  type: 'button',
-                  className: 'ca-pillOption' + (capsuleState === 'on' ? ' ca-pillOptionActive' : ''),
-                  'data-action': 'capsule-pick-model',
-                  disabled: locked,
-                  onClick: function () {
-                    setQuery('')
-                    setSelectedTab(null)
-                    setPane('model')
+            : null,
+          h('div', { className: 'ca-mmList', role: 'group', 'aria-label': t.menuPick },
+            h('button', {
+              type: 'button', role: 'menuitemradio', 'aria-checked': !enabled,
+              className: 'ca-mmOption ca-mmNone', 'data-advisor-none': 'true',
+              disabled: locked, onClick: chooseNone, autoFocus: !enabled,
+            },
+            h('span', { className: 'ca-mmOptionCopy' }, h('span', { className: 'ca-mmOptionName' }, t.advisorNone)),
+            renderAdvisorCheck(h, !enabled)),
+            catalog.status !== 'ready' && catalog.status !== 'error' && models.length === 0 ? h('div', { className: 'ca-mmState' }, t.loading) : null,
+            catalog.status === 'error' && models.length === 0
+              ? h('div', { className: 'ca-mmState' }, catalog.error === 'no_remote' ? t.menuNotReady : t.menuFailed)
+              : null,
+            catalog.status === 'ready' && groups.length === 0 ? h('div', { className: 'ca-mmState' }, query.trim() === '' ? t.menuEmpty : t.searchEmpty) : null,
+            groups.map(function (group) {
+              return h('div', { key: group.id, className: 'ca-mmGroup', role: 'group', 'aria-label': group.name },
+                h('div', { className: 'ca-mmGroupLabel' }, group.name),
+                group.models.map(function (entry) {
+                  var selected = enabled && entry.id === model && group.id === provider
+                  var item = { provider: group.id, id: entry.id, reasoning: entry.reasoning, providerName: group.name, name: typeof entry.name === 'string' ? entry.name : entry.id }
+                  return h('button', {
+                    key: group.id + '/' + entry.id, type: 'button', role: 'menuitemradio',
+                    'aria-checked': selected, className: 'ca-mmOption',
+                    'data-advisor-option': group.id + '/' + entry.id,
+                    disabled: locked, onClick: function () { chooseModel(item) }, autoFocus: selected,
                   },
-                },
-                h('span', { className: dotCls, 'aria-hidden': 'true' }),
-                h('span', { className: 'ca-pillOptionText' },
-                  h('span', { className: 'ca-pillOptionName' }, modelTitle),
-                  h('span', { className: 'ca-pillOptionSub' }, modelSub))),
-                h('div', { className: 'ca-popModelActions' },
-                  hasModel
-                    ? h('button', {
-                      type: 'button',
-                      className: 'ca-popMiniBtn',
-                      'data-action': 'capsule-test',
-                      disabled: probe.status === 'pending',
-                      onClick: runProbe,
-                    }, probe.status === 'pending' ? t.capsuleTestingShort : t.capsuleTestShort)
-                    : null,
-                  h('button', {
-                    type: 'button',
-                    className: hasModel ? 'ca-popMiniBtn' : 'ca-popMiniBtn ca-popMiniBtnPrimary',
-                    'data-action': 'capsule-pick-model-btn',
-                    disabled: locked,
-                    onClick: function () {
-                      setQuery('')
-                      setSelectedTab(null)
-                      setPane('model')
-                    },
-                  }, hasModel ? t.capsuleChange : t.capsulePick))),
-
-              probeNode,
-
-              // 协作模式三档切换
-              h('div', { className: 'ca-popSection' },
-                h('div', { className: 'ca-popSectionHead' },
-                  h('span', null, t.strategy),
-                  strategy === 'proactive' ? h('span', null, reviewEverySteps + ' ' + t.stepsUnit) : null),
-                h('div', { className: 'ca-popSeg', role: 'group', 'aria-label': t.strategy },
-                  h('button', {
-                    type: 'button',
-                    className: 'ca-popSegBtn',
-                    'data-menu-strategy': 'minimax',
-                    'data-active': strategy === 'minimax' ? 'true' : 'false',
-                    disabled: locked,
-                    onClick: function () { chooseStrategy('minimax') },
-                  }, t.strategyMinimax),
-                  h('button', {
-                    type: 'button',
-                    className: 'ca-popSegBtn',
-                    'data-menu-strategy': 'breakthrough',
-                    'data-active': strategy === 'breakthrough' ? 'true' : 'false',
-                    disabled: locked,
-                    onClick: function () { chooseStrategy('breakthrough') },
-                  }, t.strategyBreakthrough),
-                  h('button', {
-                    type: 'button',
-                    className: 'ca-popSegBtn',
-                    'data-menu-strategy': 'proactive',
-                    'data-active': strategy === 'proactive' ? 'true' : 'false',
-                    disabled: locked,
-                    onClick: function () { chooseStrategy('proactive') },
-                  }, t.strategyProactive)),
-                strategy === 'proactive'
-                  ? h('div', { className: 'ca-hStrip', 'data-capsule-steps': 'true' },
-                    [5, 10, 15, 20].map(function (preset) {
-                      return h('button', {
-                        key: String(preset),
-                        type: 'button',
-                        className: 'ca-menuEffortPill',
-                        'data-step-preset': String(preset),
-                        'data-selected': reviewEverySteps === preset ? 'true' : 'false',
-                        disabled: locked,
-                        onClick: function () { chooseSteps(preset) },
-                      }, preset + ' ' + t.stepsUnit)
-                    }))
-                  : null),
-
-              // 推理强度（所选模型支持多档时显示）
-              hasModel && effortChoices.length > 1
-                ? renderEffortStrip(t, effortChoices, effort, locked, chooseEffort)
-                : null,
-
-              // 生效范围 + 一键管理主模型
-              h('div', { className: 'ca-popSection' },
-                h('div', { className: 'ca-popSectionHead' },
-                  h('span', null, t.scope),
-                  scopeMode === 'selected'
-                    ? h('button', {
-                      type: 'button',
-                      className: 'ca-popMiniBtn',
-                      'data-action': 'capsule-manage-main',
-                      disabled: locked,
-                      onClick: function () {
-                        setQuery('')
-                        setSelectedTab(null)
-                        setPane('main-models')
-                      },
-                    }, t.capsuleManageMain + ' ›')
-                    : null),
-                h('div', { className: 'ca-popSegTwo', role: 'group', 'aria-label': t.scope },
-                  h('button', {
-                    type: 'button',
-                    className: 'ca-popSegBtn',
-                    'data-capsule-scope': 'all',
-                    'data-active': scopeMode === 'all' ? 'true' : 'false',
-                    disabled: locked,
-                    onClick: function () { chooseScope('all') },
-                  }, t.capsuleAllModels),
-                  h('button', {
-                    type: 'button',
-                    className: 'ca-popSegBtn',
-                    'data-capsule-scope': 'selected',
-                    'data-active': scopeMode === 'selected' ? 'true' : 'false',
-                    disabled: locked,
-                    onClick: function () { chooseScope('selected') },
-                  }, t.capsuleSelectedPrefix + mainModels.length + t.capsuleSelectedSuffix))),
-
-              // 交付前审阅开关（与设置页同一个 finalReview 字段）
-              h('div', { className: 'ca-popSection' },
-                h('div', { className: 'ca-popSectionHead' },
-                  h('span', null, t.finalReview),
-                  h('button', {
-                    type: 'button',
-                    className: 'ca-switch',
-                    role: 'switch',
-                    'aria-checked': finalReview,
-                    'aria-label': t.finalReview,
-                    'data-on': finalReview ? 'true' : 'false',
-                    'data-final-review': finalReview ? 'true' : 'false',
-                    title: t.finalReviewHint,
-                    disabled: locked || !enabled,
-                    onClick: toggleFinalReview,
-                  }, h('span', { className: 'ca-knob' })))),
-
-              unavailable ? h('div', { className: 'ca-menuNotice' }, t.unavailable) : null,
-              failed ? h('div', { className: 'ca-error' }, t.failed) : null)
-          }
-
-          var footerText = ''
-          var activityNode = null
-          var capsuleBudgetExceeded = false
-          if (statsState.status === 'ready' && statsState.data && Array.isArray(statsState.data.activeRequests)) {
-            var activeRequests = statsState.data.activeRequests
-            if (activeRequests.length > 0) {
-              activityNode = h('div', { className: 'ca-popSection ca-activitySection', 'data-activity-count': activeRequests.length },
-                h('div', { className: 'ca-popSectionHead' }, t.statsActivityTitle),
-                activeRequests.map(function (item) {
-                  var stateLabel = item.activity === 'quiet' ? t.statsActivityQuiet : t.statsActivityActive
-                  return h('div', { className: 'ca-activityRow', key: item.requestId, 'data-activity': item.activity || 'active' },
-                    h('span', { className: 'ca-activityState' }, stateLabel),
-                    h('span', { className: 'ca-activityMeta' }, (item.channel || '') + ' · ' + (item.route || '') + ' · ' + formatDurationMs(item.elapsedMs || 0)))
+                  h('span', { className: 'ca-mmOptionCopy' }, h('span', { className: 'ca-mmOptionName' }, item.name)),
+                  renderAdvisorCheck(h, selected))
                 }))
-            }
-          }
-          if (statsState.status === 'ready' && statsState.data) {
-            capsuleBudgetExceeded = Boolean(statsState.data.budget && statsState.data.budget.exceeded === true)
-            var calls = typeof statsState.data.totalCalls === 'number' ? statsState.data.totalCalls : 0
-            if (calls > 0) {
-              var prefix = statsState.scope === 'global' ? (t.capsuleStatsGlobalPrefix || t.capsuleStatsPrefix) : t.capsuleStatsPrefix
-              var parts = [prefix + calls + t.capsuleStatsCalls]
-              if (typeof statsState.data.totalDurationMs === 'number' && statsState.data.totalDurationMs > 0) {
-                parts.push(formatDurationMs(statsState.data.totalDurationMs / calls))
-              }
-              if (typeof statsState.data.totalTokens === 'number' && statsState.data.totalTokens > 0) {
-                parts.push(statsState.data.totalTokens + ' tok')
-              }
-              if (capsuleBudgetExceeded) parts.push(t.capsuleBudgetStopped)
-              footerText = parts.join(' · ')
-            } else {
-              footerText = capsuleBudgetExceeded ? t.capsuleBudgetStopped : t.capsuleStatsEmpty
-            }
-          }
-
-          var popDialog = h('div', {
-            ref: popRef,
-            className: 'ca-popover',
-            role: 'dialog',
-            'data-dsh-zoom-placed': 'true',
-            'aria-label': t.menuPanelTitle,
-            'data-advisor-popover': 'true',
-            style: popPos !== null ? { left: popPos.left + 'px', top: popPos.top + 'px' } : undefined,
-            onKeyDown: function (event) {
-              if (event.key === 'Escape' || event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Tab') {
-                event.stopPropagation()
-              }
-            },
-          },
-          h('div', { className: 'ca-popHeader' }, headerLeft, headerRight),
-          bodyNode,
-          activityNode,
-          footerText !== '' && pane === 'home'
-            ? h('div', {
-              className: 'ca-popFooter',
-              'data-capsule-stats': 'true',
-              'data-budget-exceeded': capsuleBudgetExceeded ? 'true' : undefined,
-            },
-            h('span', null, footerText))
-            : null)
-
-          popoverNode = typeof createPortal === 'function' && typeof document !== 'undefined' && document.body
-            ? createPortal(popDialog, document.body)
-            : popDialog
-        }
-
-        return h('div', {
-          ref: wrapRef,
-          className: 'ca-capsuleWrap',
-          'data-advisor-capsule': 'true',
-          'data-advisor-open': open ? 'true' : 'false',
-        },
-        h('button', {
-          ref: triggerRef,
-          type: 'button',
-          className: 'ca-capsule',
-          'data-state': capsuleState,
-          'aria-haspopup': 'dialog',
-          'aria-expanded': open,
-          'aria-label': capsuleAria,
-          title: capsuleTitle,
-          disabled: props !== undefined && props !== null && props.locked === true,
-          onMouseDown: function (event) { event.preventDefault() },
-          onClick: toggleOpen,
-        },
-        h('span', { className: 'ca-capsuleIcon' }, renderBotIcon()),
-        h('span', { className: 'ca-capsuleProvider' },
-          h('span', { className: 'ca-capsuleLabel' }, t.capsuleLabel),
-          enabled
-            ? h('span', { className: 'ca-capsuleModel' }, '· ' + (hasModel ? displayName : t.menuNone))
-            : null),
-        h('span', { className: 'ca-capsuleCaret' + (open ? ' ca-capsuleCaretOpen' : ''), 'aria-hidden': 'true' }, renderCaretIcon())),
-        popoverNode)
+            })),
+          enabled && hasModel && effortChoices.length > 1
+            ? h('div', { className: 'ca-mmEffort', 'data-advisor-effort': 'true' },
+              h('div', { className: 'ca-mmGroupLabel' }, t.effort + (labelInfo.name !== '' ? ' · ' + labelInfo.name : '')),
+              h('div', { className: 'ca-mmEfforts', role: 'group', 'aria-label': t.effort },
+                effortChoices.map(function (choice) {
+                  return h('button', {
+                    key: 'effort-' + choice.id, type: 'button', role: 'menuitemradio',
+                    'aria-checked': choice.id === effort, className: 'ca-mmEffortOption',
+                    'data-advisor-effort-option': choice.id === '' ? 'default' : choice.id,
+                    disabled: locked, onClick: function () { chooseEffort(choice.id) },
+                  }, renderAdvisorCheck(h, choice.id === effort), h('span', null, choice.name))
+                })))
+            : null,
+          enabled && hasModel && selectedExists ? h('div', { className: 'ca-mmCurrent' },
+            h('span', null, labelInfo.providerName + ' · ' + labelInfo.name)) : null)
       }
+
+      return { AdvisorModelMenuRow: AdvisorModelMenuRow, AdvisorModelPane: AdvisorModelPane }
     }
 
     // ---- client-src/review-row.js ----
@@ -3921,7 +3460,7 @@ window.__ModuleLoader__.load({
         }
 
         var AdvisorSection = createAdvisorSection(sharedDeps)
-        var AdvisorCapsule = createAdvisorCapsule(sharedDeps)
+        var advisorMenu = createAdvisorModelMenu(sharedDeps)
 
         slots.inject('settings.section', function () {
           return slots.register({
@@ -3934,15 +3473,19 @@ window.__ModuleLoader__.load({
           }, AdvisorSection)
         })
 
-        slots.inject('conversation.input.right', function () {
+        slots.inject('conversation.input.model.options', function () {
           return slots.register({
-            name: 'conversation.input.right',
+            name: 'conversation.input.model.options',
             id: 'consult-advisor',
             order: 30,
-            label: function () { return TEXT[pickLang((function () {
-              try { return handles.locale.getSnapshot().active } catch (_error) { return 'zh' }
-            })())].capsuleLabel },
-          }, AdvisorCapsule)
+          }, advisorMenu.AdvisorModelMenuRow)
+        })
+
+        slots.inject('conversation.input.model.pane', function () {
+          return slots.register({
+            name: 'conversation.input.model.pane',
+            key: ADVISOR_MODEL_MENU_KEY,
+          }, advisorMenu.AdvisorModelPane)
         })
       })
 
