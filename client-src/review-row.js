@@ -456,7 +456,7 @@ function createAdvisorReviewComponents(deps) {
     var bodyText = partial ? (data.advice || '') : (data.advice || data.summary || '')
     var hasAdvice = bodyText !== ''
     var preview = partial
-      ? (hasAdvice ? partialReasonSummary + ' · ' + firstLinePreview(bodyText, 56) : partialReasonSummary)
+      ? (hasAdvice ? firstLinePreview(bodyText, 88) : partialReasonSummary)
       : firstLinePreview(bodyText, 88)
     var titleText = failed
       ? lang.reviewRowFailedTitle
@@ -577,6 +577,10 @@ function createAdvisorReviewComponents(deps) {
       className: 'ca-reviewBody',
       'data-advisor-review-body': 'true',
     },
+    partial ? h('div', {
+      className: 'ca-reviewPartialReasonLine',
+      'data-advisor-review-partial-summary': 'true',
+    }, partialReasonSummary) : null,
     partial && hasAdvice ? bodyText : null,
     partial && !hasAdvice ? lang.reviewRowPartialNoAdvice : null,
     partial && partialReasons.length > 0 ? h('div', {
