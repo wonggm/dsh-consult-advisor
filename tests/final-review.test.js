@@ -740,6 +740,7 @@ test('回归（P0-2 方案 A）：partial + NO_CONCERNS（零实质建议）不�
     outcome: 'partial',
     form: 'notice',
     summary: 'Advisor final review (route=custom-gpt/gpt-6.2-sol, outcome=partial)',
+    partialReasons: ['input_truncated'],
   })
   const noticeText = noticeMsg.content[0].text
   assert.ok(noticeText.startsWith('<advisor-review>'))
@@ -756,4 +757,44 @@ test('回归（P0-2 方案 A）：partial + NO_CONCERNS（零实质建议）不�
   ])
   assert.equal(conv.userMessages.length, 1, 'notice 不得被误判为人工消息')
   assert.equal(conv.messages.length, 1, '零建议的本地 partial notice 不得在后续轮次重复外发')
+})
+
+test('残缺静默通知相同原因与路线只显示一次；原因改变或完整成功后恢复显示', async () => {
+  const ctx = makeCtx('NO_CONCERNS')
+  const runtime = createRuntime()
+  const appended = []
+  const session = {
+    id: 's-partial-dedupe',
+    header: { delegationDepth: 0, isSeeded: false },
+    append(type, data, opts) { appended.push({ type, data, opts }); return { seq: appended.length } },
+  }
+  const agent = makeAgent(session)
+  const feed = text => {
+    runtime.recordSessionEvent(session, userMessage(text), 100)
+    runtime.recordSessionEvent(session, toolCallWith('write', '{"path":"a.js","content":"ok"}'), 100)
+    runtime.recordSessionEvent(session, assistantMessage('已修复。'), 100)
+  }
+  const hookFor = (config) => createFinalReviewHook({
+    ctx,
+    readConfig: () => ({ ...CONFIG, ...config }),
+    routeOf: () => ({ enabled: true, provider: 'custom-gpt', model: 'gpt-6.2-sol' }),
+    runtime,
+  })
+
+  feed('Fix the parser: ' + 'x'.repeat(2500))
+  await hookFor({ maxConversationBytes: 1024, maxConversationBytesExplicit: true })({ agent, turn: 1, signal: new AbortController().signal })
+  assert.equal(appended.length, 1)
+  assert.deepEqual(appended[0].data.source.partialReasons, ['input_truncated'])
+
+  // 新的用户回合仍得到同样的不完整结果：不再重复挂第二张卡。
+  feed('Continue with the same long history: ' + 'y'.repeat(2500))
+  await hookFor({ maxConversationBytes: 1024, maxConversationBytesExplicit: true })({ agent, turn: 2, signal: new AbortController().signal })
+  assert.equal(appended.length, 1, '相同路线和原因的不完整通知不随每个新回合重复显示')
+
+  // 完整审阅成功会复位；之后新的不完整原因应再次可见。
+  runtime.noteReviewAttempted(session, { coverage: runtime.coverageSnapshot(session), scope: 'full' })
+  feed('A new task: ' + 'z'.repeat(2500))
+  await hookFor({ maxConversationBytes: 1024, maxConversationBytesExplicit: true })({ agent, turn: 3, signal: new AbortController().signal })
+  assert.equal(appended.length, 2)
+  assert.ok(appended[1].data.source.summary.includes('outcome=partial'))
 })

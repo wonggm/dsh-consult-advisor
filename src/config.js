@@ -12,6 +12,9 @@
 import { readValue } from './live.js'
 import { LEGACY_PERSISTED_MAX_OUTPUT_TOKENS } from './context-budget.js'
 
+/** 旧版安装写入的会话事件窗口；当前默认是 4000，旧值不再限制审阅范围。 */
+export const LEGACY_PERSISTED_MAX_EVENTS = 2000
+
 /** 配置字段默认值。 */
 export const DEFAULTS = Object.freeze({
   enabled: false,
@@ -367,12 +370,20 @@ export function normalizeConfig(raw, options = {}) {
   config.maxResponseBytes = Math.min(131072, Math.max(4096, positiveInt(read('maxResponseBytes', DEFAULTS.maxResponseBytes), DEFAULTS.maxResponseBytes)))
   config.modelContextWindow = nonNegativeInt(read('modelContextWindow', DEFAULTS.modelContextWindow), DEFAULTS.modelContextWindow)
   const rawConversationBytes = read('maxConversationBytes', undefined)
+  const legacyPersistedConversationCap = migrateLegacyPersistedBudgets
+    && rawConversationBytes === DEFAULTS.maxConversationBytes
   config.maxConversationBytesExplicit = rawConversationBytes !== undefined
+    && !legacyPersistedConversationCap
     && !(rawConversationBytes === DEFAULTS.maxConversationBytes && implicitConversationBudgets.has(source))
   if (!config.maxConversationBytesExplicit) implicitConversationBudgets.add(config)
   config.maxConversationBytes = Math.min(1_048_576, positiveInt(rawConversationBytes, DEFAULTS.maxConversationBytes))
   config.maxFocusCodePoints = Math.min(8192, Math.max(256, positiveInt(read('maxFocusCodePoints', DEFAULTS.maxFocusCodePoints), DEFAULTS.maxFocusCodePoints)))
-  config.maxEvents = positiveInt(read('maxEvents', DEFAULTS.maxEvents), DEFAULTS.maxEvents)
+  const rawMaxEvents = read('maxEvents', undefined)
+  const legacyPersistedEventsWindow = migrateLegacyPersistedBudgets
+    && rawMaxEvents === LEGACY_PERSISTED_MAX_EVENTS
+  config.maxEvents = legacyPersistedEventsWindow
+    ? DEFAULTS.maxEvents
+    : positiveInt(rawMaxEvents, DEFAULTS.maxEvents)
   config.confirmationTimeoutMs = positiveInt(read('confirmationTimeoutMs', DEFAULTS.confirmationTimeoutMs), DEFAULTS.confirmationTimeoutMs)
   config.requestTimeoutMs = positiveInt(read('requestTimeoutMs', DEFAULTS.requestTimeoutMs), DEFAULTS.requestTimeoutMs)
   config.proactiveTimeoutMs = positiveInt(read('proactiveTimeoutMs', DEFAULTS.proactiveTimeoutMs), DEFAULTS.proactiveTimeoutMs)

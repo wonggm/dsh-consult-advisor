@@ -492,6 +492,56 @@ test('采纳语义：none/rewrite 不受失败分类改动影响', () => {
   assert.equal(RESPONSE.WRITE, 'write')
 })
 
+test('被拒绝的图片路线在本进程内记住：后续直接发纯文本，不重复发送被拒图片', async () => {
+  const calls = []
+  const ctx = {
+    llm: {
+      async prepareCall() {
+        return {
+          config: {},
+          stream(req) {
+            calls.push(req)
+            return (async function* () {
+              if (req.messages[0].content.length > 1) {
+                yield { type: 'finish', reason: { kind: 'error', failure: { code: 'ATTACHMENT_CORRUPT' } } }
+                return
+              }
+              yield { type: 'text-delta', index: 0, text: 'Text-only advice.' }
+              yield { type: 'finish', reason: { kind: 'stop' } }
+            })()
+          },
+        }
+      },
+    },
+  }
+  const request = {
+    ...BASE_REQUEST,
+    provider: 'custom-pic',
+    model: 'vision-one',
+    images: [{ type: 'image', mediaType: 'image/png', data: 'AAAA' }],
+  }
+  const first = await requestAdvisor(ctx, request)
+  assert.equal(first.status, 'ok')
+  assert.equal(first.imagesOmitted, true)
+  assert.equal(calls.length, 2, '第一次先带图被拒，再去图重试')
+  assert.equal(calls[0].messages[0].content.length, 2)
+  assert.equal(calls[1].messages[0].content.length, 1)
+
+  const beforeSecond = calls.length
+  const second = await requestAdvisor(ctx, request)
+  assert.equal(second.status, 'ok')
+  assert.equal(second.imagesOmitted, true)
+  assert.equal(calls.length, beforeSecond + 1, '同一路线第二次直接去图，不再发一次必然失败的带图请求')
+  assert.equal(calls.at(-1).messages[0].content.length, 1)
+  assert.match(calls.at(-1).messages[0].content[0].text, /image\(s\) from the conversation were omitted/)
+
+  const beforeOther = calls.length
+  const other = await requestAdvisor(ctx, { ...request, model: 'vision-two' })
+  assert.equal(other.status, 'ok')
+  assert.equal(calls.length, beforeOther + 2, '换模型后重新尝试图片，不沿用其他模型的拒绝状态')
+  assert.equal(calls[beforeOther].messages[0].content.length, 2)
+})
+
 test('安全审查回归 #13：字符串状态码 401、无数字状态码鉴权/未知错误不换备用路由，去图重试要求明确 400 或明确错误码', async () => {
   const noFallbackFailures = [
     ['string-401', { status: '401', message: 'invalid key' }],

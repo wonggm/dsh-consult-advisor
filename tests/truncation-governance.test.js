@@ -160,7 +160,7 @@ test('resolveEffectiveMaxOutputTokens 为思考模型与 audit 自动预留推�
   assert.equal(extractReasoningMetadata({ supportsThinking: true }).supportsReasoning, true)
 })
 
-test('旧版持久化的 2048 输出上限与 6000 输入上限在激活时退出，输出预算按模型能力与推理档位计算', () => {
+test('旧版持久化的 2048/6000 输出输入上限与 120000/2000 上下文旧值退出，预算按模型能力和推理档位计算', () => {
   const thinkingCap = resolveRouteCapacity({
     modelInfo: {
       context: { contextWindow: 200_000 },
@@ -168,12 +168,24 @@ test('旧版持久化的 2048 输出上限与 6000 输入上限在激活时退�
       reasoning: { efforts: [{ id: 'low' }, { id: 'medium' }, { id: 'high' }], defaultEffort: 'medium' },
     },
   })
-  const legacyRaw = { maxInputTokens: 6000, maxOutputTokens: 2048, reasoningEffort: 'medium' }
+  const legacyRaw = {
+    maxInputTokens: 6000,
+    maxOutputTokens: 2048,
+    maxConversationBytes: 120_000,
+    maxEvents: 2000,
+    reasoningEffort: 'medium',
+  }
+  const unmigrated = normalizeConfig(legacyRaw).config
+  assert.equal(unmigrated.maxConversationBytesExplicit, true)
+  assert.equal(unmigrated.maxEvents, 2000)
   const migrated = normalizeConfig(legacyRaw, { migrateLegacyPersistedBudgets: true }).config
 
   assert.equal(migrated.maxInputTokensExplicit, false, '旧的 6000 输入上限不得再钳制输出预算')
   assert.equal(migrated.maxOutputTokensExplicit, false, '旧的 2048 输出上限不得再锁死预算')
   assert.equal(migrated.maxOutputTokens, 4096)
+  assert.equal(migrated.maxConversationBytesExplicit, false, '旧的 120000 对话上限让位给按模型窗口计算的自适应预算')
+  assert.equal(migrated.maxConversationBytes, 120_000)
+  assert.equal(migrated.maxEvents, 4000, '旧的 2000 事件窗口回到当前默认 4000')
   assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: thinkingCap, reasoningEffort: 'low', channel: 'tool' }), 8_192)
   assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: thinkingCap, reasoningEffort: 'medium', channel: 'tool' }), 12_288)
   assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: thinkingCap, reasoningEffort: 'high', channel: 'tool' }), 16_384)
@@ -191,8 +203,16 @@ test('旧版持久化的 2048 输出上限与 6000 输入上限在激活时退�
   assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: smallerModel, reasoningEffort: 'low', channel: 'tool' }), 8_192)
 
   // 非旧默认值的显式上限仍由用户掌控。
-  const explicit = normalizeConfig({ maxInputTokens: 6000, maxOutputTokens: 6000 }, { migrateLegacyPersistedBudgets: true }).config
+  const explicit = normalizeConfig({
+    maxInputTokens: 6000,
+    maxOutputTokens: 6000,
+    maxConversationBytes: 200_000,
+    maxEvents: 3000,
+  }, { migrateLegacyPersistedBudgets: true }).config
   assert.equal(explicit.maxOutputTokensExplicit, true)
+  assert.equal(explicit.maxConversationBytesExplicit, true)
+  assert.equal(explicit.maxConversationBytes, 200_000)
+  assert.equal(explicit.maxEvents, 3000)
   assert.equal(resolveEffectiveMaxOutputTokens({ config: explicit, routeCapacity: thinkingCap, reasoningEffort: 'high', channel: 'tool' }), 6_000)
 })
 

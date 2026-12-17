@@ -160,7 +160,7 @@ test('客户端：建议行与不完整行各自如实标注，不给「已按�
   assert.equal(adviceTail.props['data-responded'], 'true')
   harness.unmount()
 
-  // 2) 审阅不完整：行与尾注都标明不完整，同样不许说「已按顾问意见修订」。
+  // 2) 审阅不完整：只显示一张卡；旧消息里的机器标记要转成普通原因，真正建议保留。
   const partialMessage = buildFinalReviewMessage({
     advice: '[Partial review: output_truncated]\n请补上边界检查。',
     route: ROUTE,
@@ -171,10 +171,24 @@ test('客户端：建议行与不完整行各自如实标注，不给「已按�
   assert.equal(partialState.outcome, 'partial')
   assert.equal(partialState.partial, true)
   assert.equal(partialState.failed, false)
+  assert.deepEqual(Array.from(partialState.partialReasons), ['output_truncated'])
+  assert.equal(partialState.advice, '请补上边界检查。', '机器可读的警告不得继续混在建议正文里')
 
   tree = harness.render(nodeReg.component, { node: partialNode })
-  assert.ok(collectText(tree).join(' ').includes('审阅不完整'), '不完整行必须自报不完整')
+  let partialText = collectText(tree).join(' ')
+  assert.ok(partialText.includes('顾问审阅未完成 — 未给出通过结论'), '标题必须直接说明未完成且无通过结论')
+  assert.ok(partialText.includes('顾问输出被截断'), '折叠行用普通语言说明原因')
+  assert.ok(partialText.includes('请补上边界检查。'), '有真正建议时折叠行应显示建议摘要，和只有警告的行区分')
+  assert.ok(!partialText.includes('[Partial review:'), '折叠行不得显示内部机器标记')
+  assert.ok(!partialText.includes('output_truncated'), '折叠行只显示普通语言原因')
   assert.equal(tree.props['data-advisor-review-outcome'], 'partial')
+  findNodes(tree, n => n.type === 'button' && n.props?.className === 'ca-reviewRowBtn')[0].props.onClick()
+  tree = harness.rerender()
+  partialText = collectText(tree).join(' ')
+  assert.ok(partialText.includes('请补上边界检查。'), '展开后保留真正的顾问建议')
+  assert.ok(partialText.includes('技术明细：output_truncated'), '技术代码只能放在展开的明细里')
+  assert.equal(findNodes(tree, n => n.props?.['data-advisor-review-action'] === 'quote').length, 1)
+  assert.equal(findNodes(tree, n => n.props?.['data-advisor-review-action'] === 'ignore').length, 1)
   harness.unmount()
 
   const partialSnapshot = {
@@ -190,26 +204,40 @@ test('客户端：建议行与不完整行各自如实标注，不给「已按�
     openFile: () => {},
     useChat: selector => selector(partialSnapshot),
   })
-  const partialTailText = collectText(partialTail).join(' ')
-  assert.ok(partialTailText.includes('审阅不完整'))
-  assert.ok(!partialTailText.includes('已按顾问意见修订'))
-  assert.equal(partialTail.props['data-outcome'], 'partial')
+  assert.equal(partialTail, null, '不完整审阅只有消息流中的一张卡，尾注不得重复')
   harness.unmount()
 
-  // 3) 残缺且零实质建议（方案 A notice）：同样渲染为 partial 行且不带「忽略」按钮。
+  // 3) 残缺且零实质建议：普通语言说明原因；没有建议就没有引用或忽略动作。
   const partialSilentNotice = buildPartialReviewNoticeMessage({
-    advice: '[Partial review: input_truncated. No clearance; verify independently.]',
+    advice: '[Partial review: input_truncated, images_missing. No clearance; verify independently.]',
     route: ROUTE,
+    partialReasons: ['input_truncated', 'images_missing'],
   })
   const { state: silentState, node: silentNode } = nodeOf(mod, toEvent(partialSilentNotice, 45), 'node-part-silent')
   assert.equal(silentState.outcome, 'partial')
   assert.equal(silentState.partial, true)
   assert.equal(silentState.failed, false)
   assert.equal(silentState.decisionId, '')
-  assert.match(silentState.advice, /\[Partial review: input_truncated/)
+  assert.deepEqual(Array.from(silentState.partialReasons), ['input_truncated', 'images_missing'])
+  assert.equal(silentState.advice, '', '只有警告、没有建议时不得把警告当成建议正文')
   tree = harness.render(nodeReg.component, { node: silentNode })
-  assert.ok(collectText(tree).join(' ').includes('审阅不完整'))
+  const silentText = collectText(tree).join(' ')
+  assert.ok(silentText.includes('顾问审阅未完成 — 未给出通过结论'))
+  assert.ok(silentText.includes('较早的对话被裁剪'))
+  assert.ok(silentText.includes('图片未纳入审阅'))
+  assert.ok(!silentText.includes('[Partial review:'))
+  assert.ok(!silentText.includes('input_truncated'))
+  assert.ok(!silentText.includes('images_missing'))
   assert.equal(tree.props['data-advisor-review-outcome'], 'partial')
+  findNodes(tree, n => n.type === 'button' && n.props?.className === 'ca-reviewRowBtn')[0].props.onClick()
+  tree = harness.rerender()
+  const openSilentText = collectText(tree).join(' ')
+  assert.ok(openSilentText.includes('顾问没有给出建议'))
+  assert.ok(openSilentText.includes('不能作为通过结论'))
+  assert.ok(!openSilentText.includes('[Partial review:'))
+  assert.ok(openSilentText.includes('技术明细：input_truncated, images_missing'))
+  assert.equal(findNodes(tree, n => n.props?.['data-advisor-review-actions'] === 'true').length, 0, '没有建议就没有引用或忽略')
+  assert.equal(findNodes(tree, n => n.props?.['data-advisor-review-action'] !== undefined).length, 0)
   harness.unmount()
 })
 
@@ -291,6 +319,19 @@ test('运行时：失败提示首次可见、同因合并成计数，新任务�
 
   // 未知会话不抛。
   assert.deepEqual(runtime.noteFailureNotice(undefined, { kind: 'timeout' }), { first: true, count: 1, kind: 'unknown' })
+})
+
+test('运行时：不完整静默通知按路线与原因去重，完整成功后复位', () => {
+  const runtime = createRuntime()
+  const session = { id: 's-partial-dedupe', header: { delegationDepth: 0, isSeeded: false } }
+  const reasons = ['images_missing', 'input_truncated']
+  assert.deepEqual(runtime.notePartialNotice(session, { reasons, route: 'p/m' }), { first: true, count: 1 })
+  assert.deepEqual(runtime.notePartialNotice(session, { reasons: [...reasons].reverse(), route: 'p/m' }), { first: false, count: 2 })
+  assert.deepEqual(runtime.notePartialNotice(session, { reasons: ['images_missing'], route: 'p/m' }), { first: true, count: 1 })
+  assert.deepEqual(runtime.notePartialNotice(session, { reasons: ['images_missing'], route: 'p/other' }), { first: true, count: 1 })
+
+  runtime.noteReviewAttempted(session, { coverage: runtime.coverageSnapshot(session), scope: 'full' })
+  assert.deepEqual(runtime.notePartialNotice(session, { reasons: ['images_missing'], route: 'p/m' }), { first: true, count: 1 })
 })
 
 /** 造一个只读顾问、且上游必定失败的假宿主。 */

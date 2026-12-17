@@ -157,6 +157,8 @@ function newSessionState(now) {
     // 失败提示去重：同一任务、同一原因只第一次算「首次可见」，其余合并成计数。
     // `task` 是人工输入代次——用户换了任务，冷却自然清零。
     failureNotice: { task: '', kind: '', count: 0 },
+    // 不完整审阅的静默通知去重：同一会话、同一路线、同一组原因只显示一次，完整审阅成功后复位。
+    partialNotice: { key: '', count: 0 },
     // 用户明确「不发」：同一任务内自动通道（巡检 / 收尾审阅）不再追问。
     declined: { task: '', channel: '', reason: '' },
     // 宿主工具结果修剪可见性追踪（有界缓存，仅元数据/seq/字数，绝不存正文）。
@@ -735,6 +737,7 @@ export function createRuntime(options = {}) {
         current.lastProactiveActivity = current.workTotal + current.assistantMessageTotal
         // 巡检成功 = 恢复：失败提示冷却清零。
         current.failureNotice = { task: '', kind: '', count: 0 }
+        current.partialNotice = { key: '', count: 0 }
       }
     },
 
@@ -780,6 +783,36 @@ export function createRuntime(options = {}) {
       const current = session !== undefined && session !== null ? sessionLogs.get(session) : undefined
       if (!current) return
       current.failureNotice = { task: '', kind: '', count: 0 }
+    },
+
+    /**
+     * 记录一次「审阅不完整且没有实质建议」的通知显示状态。
+     * 路线与原因相同则只显示第一条。完整审阅成功后重新允许显示。
+     * @param {object} session 会话对象。
+     * @param {{reasons?: string[], route?: string}} [info] 残缺原因与路线。
+     * @returns {{first: boolean, count: number}} 显示状态。
+     */
+    notePartialNotice(session, info = {}) {
+      if (session === null || session === undefined || typeof session !== 'object') {
+        return { first: true, count: 1 }
+      }
+      let current = sessionLogs.get(session)
+      if (!current) {
+        current = newSessionState(now)
+        sessionLogs.set(session, current)
+      }
+      const reasons = Array.isArray(info?.reasons)
+        ? [...new Set(info.reasons.filter(reason => typeof reason === 'string' && reason.trim() !== '').map(reason => reason.trim()))].sort()
+        : []
+      const key = `${reasons.join(',')}|${typeof info?.route === 'string' ? info.route : ''}`
+      const notice = current.partialNotice ?? { key: '', count: 0 }
+      if (notice.key !== key) {
+        current.partialNotice = { key, count: 1 }
+        return { first: true, count: 1 }
+      }
+      notice.count += 1
+      current.partialNotice = notice
+      return { first: false, count: notice.count }
     },
 
     /**
@@ -937,6 +970,7 @@ export function createRuntime(options = {}) {
       current.nudgeState = { active: false }
       // 恢复后清冷却：顾问真的答上来了，之前的失败提示不再压着同一原因的后续失败。
       current.failureNotice = { task: '', kind: '', count: 0 }
+      current.partialNotice = { key: '', count: 0 }
     },
 
     /**
@@ -1206,6 +1240,7 @@ export function createRuntime(options = {}) {
       }
       // 收尾审阅真的跑成了（哪怕结局是静默）：失败提示冷却清零。
       current.failureNotice = { task: '', kind: '', count: 0 }
+      current.partialNotice = { key: '', count: 0 }
     },
 
     /**

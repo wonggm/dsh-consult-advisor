@@ -15,6 +15,24 @@ import { isPhaseTimeout } from './runtime.js'
 /** 单次响应最多收集的字符数。 */
 const MAX_COLLECTED_CHARS = 65536
 
+// 每条顾问路线一旦拒绝过图片，本进程内后续请求直接发纯文本，避免每轮重复失败。
+const imageRejectedRoutes = new WeakMap()
+
+function rejectedImageRoutes(ctx) {
+  const holder = ctx !== null && (typeof ctx === 'object' || typeof ctx === 'function') ? ctx : undefined
+  if (holder === undefined) return undefined
+  let routes = imageRejectedRoutes.get(holder)
+  if (routes === undefined) {
+    routes = new Set()
+    imageRejectedRoutes.set(holder, routes)
+  }
+  return routes
+}
+
+function textOnlyRetryNote(imageCount) {
+  return `\n\n[Note: ${imageCount} image(s) from the conversation were omitted because the advisor route rejected them.]`
+}
+
 // Adapters whose auxiliary path may re-dispatch below prepared.stream and whose
 // native tool isolation is unattested. Config decides the contract explicitly,
 // so adding a provider here does not silently reopen the boundary.
@@ -209,22 +227,37 @@ export async function requestAdvisor(ctx, request) {
 }
 
 async function requestWithRetry(ctx, request) {
-  const raw = await dispatchOnce(ctx, request)
-  request.collectReservation?.(raw.reservation)
   const imageCount = Array.isArray(request.images)
     ? request.images.filter(img => img !== null && typeof img === 'object' && img.type === 'image').length
     : 0
+  const routeKey = `${request.provider}/${request.model}`
+  const rejectedRoutes = rejectedImageRoutes(ctx)
+  if (imageCount > 0 && rejectedRoutes?.has(routeKey) && !request.signal?.aborted) {
+    const target = Object.freeze({
+      ...request,
+      images: Object.freeze([]),
+      payloadText: `${request.payloadText}${textOnlyRetryNote(imageCount)}`,
+    })
+    const blocked = await request.confirmRetry?.(target, `去图重发：本次不附图片（移除 ${imageCount} 张）。`)
+    if (blocked) return blocked
+    const retry = await dispatchOnce(ctx, target)
+    request.collectReservation?.(retry.reservation)
+    if (retry.status === 'ok') return { ...retry, imagesOmitted: true }
+    return decorateFailure(retry)
+  }
+  const raw = await dispatchOnce(ctx, request)
+  request.collectReservation?.(raw.reservation)
   // 跨厂商兜底：若选中的顾问模型不支持图像输入（且未处于单次派发强约束的 antigravity 路由），
   // 自动剥离图片降级纯文本重试一次，避免顾问直接报错不可用。
   const observed = isObservableRoute(request.provider)
   const enforce = observed && request.routeContract !== 'allow-unverified'
   if (imageCount > 0 && !enforce && !request.signal?.aborted && isUnsupportedImageError(raw)) {
+    rejectedRoutes?.add(routeKey)
     request.settleBeforeRetry(raw)
-    const fallbackNote = `\n\n[Note: ${imageCount} image(s) from the conversation were omitted because the advisor route rejected them.]`
     const target = Object.freeze({
       ...request,
       images: Object.freeze([]),
-      payloadText: `${request.payloadText}${fallbackNote}`,
+      payloadText: `${request.payloadText}${textOnlyRetryNote(imageCount)}`,
     })
     const blocked = await request.confirmRetry?.(target, `去图重发：本次不附图片（移除 ${imageCount} 张）。`)
     if (blocked) return blocked

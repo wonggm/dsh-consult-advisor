@@ -117,6 +117,9 @@ export function buildFinalReviewMessage(input) {
     partialSilent: input?.partialSilent === true,
   })
   const decisionId = typeof input?.decisionId === 'string' ? input.decisionId : ''
+  const partialReasons = Array.isArray(input?.partialReasons)
+    ? input.partialReasons.filter(reason => typeof reason === 'string' && reason.trim() !== '').map(reason => reason.trim())
+    : []
   return {
     id: randomUUID(),
     role: 'user',
@@ -127,6 +130,7 @@ export function buildFinalReviewMessage(input) {
       form: 'notice',
       summary: buildReviewSummary({ outcome: input.outcome === 'partial' ? 'partial' : 'advice', route: input.route }),
       ...decisionId === '' ? {} : { decisionId },
+      ...partialReasons.length > 0 ? { partialReasons } : {},
     },
     content: [{ type: 'text', text }],
   }
@@ -223,6 +227,9 @@ export function buildPartialReviewNoticeMessage(input) {
     final: true,
     partialSilent: true,
   })
+  const partialReasons = Array.isArray(input?.partialReasons)
+    ? input.partialReasons.filter(reason => typeof reason === 'string' && reason.trim() !== '').map(reason => reason.trim())
+    : []
   return {
     id: randomUUID(),
     role: 'user',
@@ -232,6 +239,7 @@ export function buildPartialReviewNoticeMessage(input) {
       outcome: 'partial',
       form: 'notice',
       summary: buildReviewSummary({ outcome: 'partial', route: input?.route ?? 'unknown' }),
+      ...partialReasons.length > 0 ? { partialReasons } : {},
     },
     content: [{ type: 'text', text }],
   }
@@ -243,10 +251,20 @@ export function buildPartialReviewNoticeMessage(input) {
  * @param {{route: string, advice: string}} info 路由与提示正文。
  * @returns {boolean} 是否成功写入会话。
  */
-function noticePartialReview(agent, info) {
+function noticePartialReview(runtime, agent, info) {
   try {
     const session = agent?.session
     if (!session || typeof session.append !== 'function') return false
+    const partialReasons = Array.isArray(info?.partialReasons) ? info.partialReasons : []
+    const dedupe = runtime?.notePartialNotice?.(session, { reasons: partialReasons, route: info?.route })
+    if (dedupe !== undefined && dedupe.first === false) {
+      void writeDiag('final-review:partial-notice-merged', {
+        route: info?.route,
+        partialReasons,
+        count: dedupe.count,
+      })
+      return false
+    }
     const message = buildPartialReviewNoticeMessage(info)
     session.append('user/message', message, { surfaceOp: 'append' })
     return true
@@ -849,7 +867,7 @@ export function createFinalReviewHook(deps) {
               })
               return
             }
-            noticePartialReview(agent, { route: effectiveRoute, advice: gate.advice })
+            noticePartialReview(runtime, agent, { route: effectiveRoute, advice: gate.advice, partialReasons })
           }
           runtime.recordAdvisorCall?.(sessionId, {
             status: 'ok',
@@ -895,6 +913,7 @@ export function createFinalReviewHook(deps) {
           route: effectiveRoute,
           decisionId,
           outcome,
+          partialReasons,
         })
         // 提交消息前再复核一次：这是「返回后、注入前」那段窗口的最后一道路闸。
         const beforeInject = guard.check()

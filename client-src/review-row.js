@@ -103,6 +103,55 @@ function extractFailureBody(text) {
   return text.slice(tagEnd + 1, close).trim()
 }
 
+var PARTIAL_REASON_LABEL_KEYS = {
+  input_truncated: 'reviewRowPartialReasonInputTruncated',
+  images_missing: 'reviewRowPartialReasonImagesMissing',
+  insufficient_evidence: 'reviewRowPartialReasonInsufficientEvidence',
+  synthesis_condensed: 'reviewRowPartialReasonSynthesisCondensed',
+  max_tokens: 'reviewRowPartialReasonMaxTokens',
+  collection_limit: 'reviewRowPartialReasonCollectionLimit',
+  local_clip: 'reviewRowPartialReasonLocalClip',
+  provider_error: 'reviewRowPartialReasonProviderError',
+  stream_failed: 'reviewRowPartialReasonStreamFailed',
+  no_terminal_state: 'reviewRowPartialReasonNoTerminalState',
+  unexpected_finish: 'reviewRowPartialReasonUnexpectedFinish',
+  capacity_exceeded: 'reviewRowPartialReasonCapacityExceeded',
+  refs_dropped: 'reviewRowPartialReasonRefsDropped',
+  unverified_edited_evidence: 'reviewRowPartialReasonUnverifiedEditedEvidence',
+  privacy_summary: 'reviewRowPartialReasonPrivacySummary',
+  empty_inventory: 'reviewRowPartialReasonEmptyInventory',
+  output_truncated: 'reviewRowPartialReasonOutputTruncated',
+}
+
+function partialReasonLabel(lang, reason) {
+  var key = PARTIAL_REASON_LABEL_KEYS[reason]
+  if (key && lang && typeof lang[key] === 'string' && lang[key] !== '') return lang[key]
+  return lang && typeof lang.reviewRowPartialReasonUnknown === 'string'
+    ? lang.reviewRowPartialReasonUnknown
+    : 'Incomplete review input'
+}
+
+/**
+ * 把旧消息开头的机器可读残缺标记拆出来，得到原因列表与真正建议。
+ * 新消息直接把原因放在 source.partialReasons；这里同时兼容已写入会话的旧文本。
+ * @param {string} text `<advice>` 内的正文。
+ * @returns {{reasons: string[], advice: string}}
+ */
+function parsePartialNoticeBody(text) {
+  if (typeof text !== 'string') return { reasons: [], advice: '' }
+  var trimmed = text.trim()
+  var match = /^\[Partial review:\s*([^\]]*)\][ \t]*(?:\r?\n)?/.exec(trimmed)
+  if (!match) return { reasons: [], advice: trimmed }
+  var inside = match[1].replace(/\.\s*No clearance(?:\s*;\s*verify independently)?\.?\s*$/i, '').trim()
+  var reasons = []
+  var parts = inside.split(',')
+  for (var i = 0; i < parts.length; i++) {
+    var reason = parts[i].trim()
+    if (reason !== '' && reasons.indexOf(reason) === -1) reasons.push(reason)
+  }
+  return { reasons: reasons, advice: trimmed.slice(match[0].length).trim() }
+}
+
 /**
  * 判定这一行的结局：**结构化优先，兼容旧文本**。
  *
@@ -206,6 +255,13 @@ function createAdvisorReviewDefinition() {
       var resolved = resolveReviewOutcome(source, text)
       var adviceBody = extractAdviceBody(text)
       var failureBody = resolved.outcome === 'failed' ? extractFailureBody(text) : ''
+      var partialInfo = resolved.outcome === 'partial'
+        ? parsePartialNoticeBody(adviceBody)
+        : { reasons: [], advice: adviceBody }
+      var structuredReasons = Array.isArray(source.partialReasons)
+        ? source.partialReasons.filter(function (reason) { return typeof reason === 'string' && reason.trim() !== '' }).map(function (reason) { return reason.trim() })
+        : []
+      var partialReasons = structuredReasons.length > 0 ? structuredReasons : partialInfo.reasons
       return {
         id: String(data.id),
         seq: event.seq,
@@ -218,9 +274,12 @@ function createAdvisorReviewDefinition() {
         failed: resolved.outcome === 'failed',
         partial: resolved.outcome === 'partial',
         summary: typeof source.summary === 'string' ? source.summary : '',
-        // 失败行显示的是**失败原因**，不是「建议」：正文里没有 `<advice>`，
-        // 硬套建议解析会把运行时声明当成顾问意见展示出来。
-        advice: failureBody !== '' ? failureBody : adviceBody,
+        // 失败行显示的是**失败原因**，不是「建议」。残缺行只保留真正的建议，
+        // 插件自己写的机器可读警告由 partialReasons 单独呈现。
+        advice: failureBody !== ''
+          ? failureBody
+          : (resolved.outcome === 'partial' ? partialInfo.advice : adviceBody),
+        partialReasons: partialReasons,
         decisionId: extractDecisionId(source),
       }
     },
@@ -386,8 +445,19 @@ function createAdvisorReviewComponents(deps) {
     var disagreed = typeof data.disagreed === 'number' && Number.isFinite(data.disagreed) && data.disagreed > 0
       ? Math.floor(data.disagreed)
       : 0
-    var bodyText = data.advice || data.summary || ''
-    var preview = firstLinePreview(bodyText, 88)
+    var partialReasons = partial && Array.isArray(data.partialReasons) ? data.partialReasons : []
+    var partialReasonLabels = []
+    for (var r = 0; r < partialReasons.length; r++) {
+      var label = partialReasonLabel(lang, partialReasons[r])
+      if (partialReasonLabels.indexOf(label) === -1) partialReasonLabels.push(label)
+    }
+    if (partial && partialReasonLabels.length === 0) partialReasonLabels.push(partialReasonLabel(lang, ''))
+    var partialReasonSummary = partialReasonLabels.join(' · ')
+    var bodyText = partial ? (data.advice || '') : (data.advice || data.summary || '')
+    var hasAdvice = bodyText !== ''
+    var preview = partial
+      ? (hasAdvice ? partialReasonSummary + ' · ' + firstLinePreview(bodyText, 56) : partialReasonSummary)
+      : firstLinePreview(bodyText, 88)
     var titleText = failed
       ? lang.reviewRowFailedTitle
       : partial
@@ -469,6 +539,7 @@ function createAdvisorReviewComponents(deps) {
         : partial ? 'ca-reviewRow ca-reviewRowPartial' : 'ca-reviewRow',
       'data-advisor-review-row': data.id || 'true',
       'data-advisor-review-outcome': outcome,
+      'data-advisor-review-partial-reasons': partial ? partialReasons.join(',') : undefined,
       'data-open': open ? 'true' : undefined,
     },
     h('button', {
@@ -493,18 +564,31 @@ function createAdvisorReviewComponents(deps) {
       'data-advisor-review-failure-kind': failureKind,
       title: failureKind,
     }, lang.reviewRowFailureKind + lang.reviewRowFailureSep + failureKind) : null,
-    !open && preview ? h('span', { className: 'ca-reviewSep', 'aria-hidden': 'true' }) : null,
-    !open && preview ? h('span', { className: 'ca-reviewPreview' }, preview) : null,
+    partial && preview ? h('span', { className: 'ca-reviewSep', 'aria-hidden': 'true' }) : null,
+    partial && preview ? h('span', {
+      className: 'ca-reviewPreview',
+      title: preview,
+      'data-advisor-partial-summary': 'true',
+    }, preview) : null,
+    !partial && !open && preview ? h('span', { className: 'ca-reviewSep', 'aria-hidden': 'true' }) : null,
+    !partial && !open && preview ? h('span', { className: 'ca-reviewPreview' }, preview) : null,
     renderChevron(open)),
     open ? h('div', {
       className: 'ca-reviewBody',
       'data-advisor-review-body': 'true',
-    }, bodyText) : null,
-    open && !failed && !isDisposition && (decisionId !== '' || bodyText !== '') ? h('div', {
+    },
+    partial && hasAdvice ? bodyText : null,
+    partial && !hasAdvice ? lang.reviewRowPartialNoAdvice : null,
+    partial && partialReasons.length > 0 ? h('div', {
+      className: 'ca-reviewPartialDetails',
+      'data-advisor-review-partial-details': 'true',
+    }, lang.reviewRowPartialDetails + partialReasons.join(', ')) : null,
+    !partial ? bodyText : null) : null,
+    open && !failed && !isDisposition && hasAdvice ? h('div', {
       className: 'ca-reviewActions',
       'data-advisor-review-actions': 'true',
     },
-    bodyText !== '' ? h('button', {
+    hasAdvice ? h('button', {
       type: 'button',
       className: 'ca-reviewActionBtn',
       'data-advisor-review-action': 'quote',
@@ -550,9 +634,8 @@ function createAdvisorReviewComponents(deps) {
     var data = latestNode.data
     var adviceText = data.advice || data.summary || ''
     var outcome = typeof data.outcome === 'string' && data.outcome !== '' ? data.outcome : 'advice'
-    // 失败已经由消息流里的失败行单独显示，尾注不再重复第二张卡。
-    if (outcome === 'failed') return null
-    var partial = outcome === 'partial'
+    // 失败与不完整审阅都已由消息流里的单张审阅卡显示，尾注不再重复第二张卡。
+    if (outcome === 'failed' || outcome === 'partial') return null
     var isAudit = outcome === 'audit'
     var isDisposition = outcome === 'disposition'
     var unresolved = typeof data.unresolved === 'number' && Number.isFinite(data.unresolved) ? data.unresolved : null
@@ -561,11 +644,9 @@ function createAdvisorReviewComponents(deps) {
       : 0
     // 尾注**不许声称已按顾问意见修订**：「之后有助手回复」只说明主模型
     // 回应过，证明不了它按顾问意见改了什么。
-    var labelText = partial
-      ? lang.reviewTailPartial
-      : isAudit
-        ? lang.reviewTailAudit
-        : isDisposition ? lang.reviewTailDisposition : lang.reviewTailReceived
+    var labelText = isAudit
+      ? lang.reviewTailAudit
+      : isDisposition ? lang.reviewTailDisposition : lang.reviewTailReceived
     var tailAuditBadge = ''
     if ((isAudit || isDisposition) && unresolved !== null) {
       var tailDisagreedText = isDisposition && disagreed > 0

@@ -128,8 +128,10 @@ Checkpoint Review leaves this off so it stays on-demand like MiniMax Code's norm
 > **no longer claims** "Revised after advisor review" — a later reply does not prove the main model
 > revised anything per the advice. When the advisor produced no advice this turn (failure / timeout /
 > not confirmed), the row is rendered **separately** as "Advisor gave no advice this turn" with the
-> failure kind: there is no advice to quote or ignore, so neither action is offered. A failed review
-> shows one card only; the turn-end tail is omitted because the notice already shows the reason.
+> failure kind: there is no advice to quote or ignore, so neither action is offered. A failed or
+> incomplete review shows one card only; the turn-end tail is omitted because the notice already
+> shows the reason. Incomplete reviews use plain labels for trimmed history, omitted images and other
+> gaps; machine codes appear only under expanded technical details. A warning alone never counts as advice.
 > Because DSH continues to iterate rapidly and `turn-stopping` or client slot
 > semantics may change, re-run `node evaluation/probe-final-review.mjs` and verify the UI after host
 > upgrades.
@@ -151,7 +153,7 @@ A feasible multi-batch plan always requires one whole-plan confirmation, even wh
 - **No self-consultation**: automatically skipped when the main and advisor models are exactly the same.
 - **Connectivity test**: the settings "Test response" button and `/advisor test` share a real route probe.
 - **Reads the host model catalog**: `/advisor models` lists the providers and models this host currently supports (read engine-side through `ctx.llm` — the same data the desktop picker uses).
-- **Cross-vendor multimodal fallback**: if the advisor route rejects images as unsupported or corrupt, the payload is downgraded to text and retried once.
+- **Cross-vendor multimodal fallback**: if the advisor route rejects images as unsupported or corrupt, the payload is downgraded to text and retried once. The route is remembered for this process, so later requests omit images before dispatch.
 - **Lightweight runtime stats**: the settings "Runtime stats" card and `/advisor status` show call counts, success/failure, average latency and cumulative tokens (metadata only, no message text).
 - **Decision log**: every call's metadata is written to `$DSH_HOME/consult-advisor/decisions.jsonl` — timestamp, session, channel, **the writing plugin's version** (older records group as `unknown`), outcome, latency, tokens and the first 12 hex digits of the advice's SHA-256. **Neither the advice text nor any conversation content is written**; the file rotates by size and keeps 3 files by default, and the log can be switched off in the settings.
 - **Adoption inference**: what the main model does after delivery decides whether the advice counted — a mutating action records `write`, a follow-up/rewrite after a turn-end review records `rewrite`, and a turn that ends without either records `none`.
@@ -230,7 +232,7 @@ See [SECURITY.md](.github/SECURITY.md) for details.
 | `budgetMaxTokensPerSession` / `budgetMaxTokensPerDay` | No (patch) | Per-session / per-day advisor token caps, `0` = unlimited (single-process scope; known tokens from dispatched failures count) |
 | `auditPolicy` / `auditDepth` / `auditTemplate` / `auditFamilyPolicy` / `auditTimeoutMs` / `auditMarkTtlMs` | No (patch, no Settings UI) | Explicit independent audit channel settings (`off`\|`explicit`, fixed `blind`/`general`, lineage policy, 100s timeout, 30 min mark TTL); see [Explicit independent audit](#explicit-independent-audit-advisor-audit) |
 
-`maxOutputTokens` follows the advisor model and reasoning effort when it is not pinned. The model sets the ceiling. The effort sets the allowance. An old saved limit of `2048` output tokens, together with its paired `6000` input cap, is ignored at startup so this automatic budget applies. Other explicit values remain fixed.
+`maxOutputTokens` follows the advisor model and reasoning effort when it is not pinned. The model sets the ceiling. The effort sets the allowance. An old saved limit of `2048` output tokens, together with its paired `6000` input cap, is ignored at startup so this automatic budget applies. The old saved context limits of 120,000 bytes and 2,000 events are also ignored. Other explicit values remain fixed.
 
 ## Contributing
 
