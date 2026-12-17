@@ -481,7 +481,11 @@ export function resolvePresetId(ctx, agent) {
 }
 
 /**
- * 判断会话是否为原生顶层会话（排除子代理、fork 继承、Goal 续轮）。
+ * 判断会话是否为原生顶层会话（排除子代理、团队成员等非顶层会话）。
+ *
+ * `isSeeded` 只表示会话带有继承前缀。WSL 的标准会话和用户主动创建的分支都属于这一类，
+ * 也都能直接接收用户消息，因此不能仅凭该标志隐藏顾问工具。真正的子代理与团队成员由
+ * `origin` 或 `delegationDepth` 标识，继续排除。
  * @param {{session?: {header?: {origin?: string, delegationDepth?: number, isSeeded?: boolean}}}} agent 宿主 agent。
  * @returns {boolean} 是否为原生顶层会话。
  */
@@ -490,7 +494,6 @@ export function isNativeTopLevel(agent) {
   if (header === undefined) return false
   if (header.origin === 'subagent') return false
   if (typeof header.delegationDepth === 'number' && header.delegationDepth > 0) return false
-  if (header.isSeeded === true) return false
   return true
 }
 

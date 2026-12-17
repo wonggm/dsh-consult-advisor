@@ -197,10 +197,9 @@ test('合格会话恰 1 份（加载枚举 + agent/created），禁止全局 reg
   }
 })
 
-test('不合格会话零暴露：subagent / 团队 / fork / 非试点 / 同模型 / scope 外 / proactive', async () => {
+test('不合格会话零暴露：subagent / 团队 / 非试点 / 同模型 / scope 外 / proactive', async () => {
   const subagent = makeAgent({ sessionId: 's-sub', origin: 'subagent' })
   const teammate = makeAgent({ sessionId: 's-team', delegationDepth: 1 })
-  const seeded = makeAgent({ sessionId: 's-seeded', isSeeded: true })
   const nonPilot = makeAgent({ sessionId: 's-other-preset', agentPreset: 'other' })
   const sameModel = makeAgent({
     sessionId: 's-same',
@@ -216,7 +215,7 @@ test('不合格会话零暴露：subagent / 团队 / fork / 非试点 / 同模�
   })
 
   const harness = createHostHarness({
-    initialAgents: [subagent, teammate, seeded, nonPilot, sameModel, outOfScope, okAgent],
+    initialAgents: [subagent, teammate, nonPilot, sameModel, outOfScope, okAgent],
   })
   const dispose = apply(harness.ctx, {
     ...BASE_CONFIG,
@@ -228,7 +227,6 @@ test('不合格会话零暴露：subagent / 团队 / fork / 非试点 / 同模�
     for (const [label, agent] of [
       ['subagent', subagent],
       ['团队成员(delegationDepth>0)', teammate],
-      ['fork/续轮(isSeeded)', seeded],
       ['非试点preset', nonPilot],
       ['同模型自问自答', sameModel],
       ['scope=selected白名单外', outOfScope],
@@ -248,6 +246,25 @@ test('不合格会话零暴露：subagent / 团队 / fork / 非试点 / 同模�
     assert.deepEqual(proHarness.ctx.tools.getAll(proactiveAgent), [], 'proactive 模式必须零暴露')
   } finally {
     disposePro()
+  }
+})
+
+test('带继承前缀的 WSL 顶层会话可用顾问；以子代理身份继承的会话仍然隐藏', async () => {
+  const wsl = makeAgent({ sessionId: 's-wsl', agentPreset: 'wsl-standard', isSeeded: true })
+  const seededChild = makeAgent({
+    sessionId: 's-seeded-child',
+    agentPreset: 'wsl-standard',
+    isSeeded: true,
+    origin: 'subagent',
+    delegationDepth: 1,
+  })
+  const harness = createHostHarness({ initialAgents: [wsl, seededChild] })
+  const dispose = apply(harness.ctx, { ...BASE_CONFIG, pilotPreset: '', scope: 'all' })
+  try {
+    assert.deepEqual(harness.ctx.tools.getAll(wsl).map(t => t.name), ['consult_advisor'])
+    assert.deepEqual(harness.ctx.tools.getAll(seededChild), [], '子代理继承的前缀不开放顾问工具')
+  } finally {
+    dispose()
   }
 })
 
