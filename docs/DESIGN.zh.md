@@ -143,7 +143,7 @@
 
 - **失败显示与提示合并（P0-1c，2026-12-12 已落地，552/552 单测绿）**：
   - **失败行单列**（`client-src/review-row.js` / `i18n.js` / `styles.js`）：结局判定**结构化优先**——`source.outcome` → 摘要里的 `outcome=` → 正文标记（`<failure kind="…">` / `[Partial review:`）→ 兜底按「有建议」。失败行标题是「顾问本轮未给出意见」并标出失败类别，**不渲染**「引用 / 忽略」（没有建议可引用，也没有建议可供用户表态）；审阅不完整的行标「审阅不完整」。
-  - **尾注不再误标**：turnTail 只说「已附顾问审阅意见 · 主模型已回应」，失败行说「顾问本轮未给出意见」并给原因；**彻底移除**「已按顾问意见修订」——「之后有助手回复」证明不了主模型按顾问意见改了什么（`data-revised` 一并去掉，改记 `data-outcome` / `data-responded` / `data-failures`）。
+  - **尾注不再误标或重复**：有建议时，回合尾注为「已附顾问审阅意见 · 主模型已回应」。失败时不显示回合尾注，消息流的失败行已单独给出原因，同一失败只显示一张卡。**彻底移除**「已按顾问意见修订」——「之后有助手回复」证明不了主模型按顾问意见改了什么（`data-revised` 一并去掉，改记 `data-outcome` / `data-responded` / `data-failures`）。
   - **失败提示首次可见、同因合并**（`runtime.noteFailureNotice` / `clearFailureNotice`）：按「任务（人工输入代次）+ 失败类别」去重，同一任务里同一原因只挂第一条可见提示，其余合并成计数并写诊断（`final-review:failure-notice-merged` / `proactive:failure-notice-merged`）。复位三条：新人工输入、换失败类别、任一通道成功返回（恢复后清冷却）。
   - **用户不发即不再追问**（`dispatch.isUserDeclined` + `runtime.noteUserDeclined` / `autoChannelDeclined`）：只有确认卡上选「不发送」（`not_selected`）与改用手输（`custom_answer`）算**用户决定**；同一任务里定时巡检与收尾审阅直接跳过（诊断 `proactive:declined-suppressed` / `final-review:declined-suppressed`），不跨通道重弹同一请求；用户发新消息即新任务，自动恢复。`no_answer` / `no_answerer` 不是用户决定，巡检与收尾审阅会挂出带去重的用户可见失败提示行，不静默吞掉。
   - **口径补全**：巡检单次请求 120s（`proactiveTimeoutMs`）；覆盖水位只在顾问真正成功返回后推进，中途切策略递增 `strategyEpoch` 作废在途派发但**不退配额**；`confirmBeforeSend` 代码默认 `true`、安装补丁写 `false`，`contextMode` 按通道取不同默认（工具 / 收尾审阅按 `breakthrough` 走 `compact`，巡检未显式配置时固定 `compact`）；终审发生在**初答展示之后**（宿主 `turn-stopping` 时机），`finalReviewProactiveFallback` 是 proactive 的早停兜底开关。

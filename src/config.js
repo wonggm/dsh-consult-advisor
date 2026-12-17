@@ -10,6 +10,7 @@
  */
 
 import { readValue } from './live.js'
+import { LEGACY_PERSISTED_MAX_OUTPUT_TOKENS } from './context-budget.js'
 
 /** 配置字段默认值。 */
 export const DEFAULTS = Object.freeze({
@@ -266,13 +267,16 @@ const implicitInputBudgets = new WeakSet()
 /**
  * 归一化插件行配置。
  * @param {unknown} raw 插件行里的 config 对象（字面值或 volatile 引用字段）。
+ * @param {{migrateLegacyPersistedBudgets?: boolean}} [options] 插件激活时把旧版保存的
+ *   2048 输出上限与 6000 输入上限视为未设置，让模型能力与实际推理档位决定输出预算。
  * @returns {{ok: boolean, config: typeof DEFAULTS, problems: string[]}} 归一化结果与问题列表。
  */
-export function normalizeConfig(raw) {
+export function normalizeConfig(raw, options = {}) {
   const source = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw : {}
   const read = (key, fallback) => readValue(source[key], fallback)
   const problems = []
   const config = { ...DEFAULTS }
+  const migrateLegacyPersistedBudgets = options?.migrateLegacyPersistedBudgets === true
 
   config.enabled = read('enabled', DEFAULTS.enabled) === true
   config.pilotPreset = text(read('pilotPreset', DEFAULTS.pilotPreset))
@@ -340,15 +344,23 @@ export function normalizeConfig(raw) {
   // （例如 SDK profile）里所有原生顶层会话都在范围内。
 
   const rawMaxInputTokens = read('maxInputTokens', undefined)
+  const legacyPersistedInputCap = migrateLegacyPersistedBudgets
+    && rawMaxInputTokens === DEFAULTS.maxInputTokens
   config.maxInputTokensExplicit = rawMaxInputTokens !== undefined
+    && !legacyPersistedInputCap
     && !(rawMaxInputTokens === DEFAULTS.maxInputTokens && implicitInputBudgets.has(source))
   if (!config.maxInputTokensExplicit) implicitInputBudgets.add(config)
   config.maxInputTokens = positiveInt(rawMaxInputTokens, DEFAULTS.maxInputTokens)
   const rawMaxOutputTokens = read('maxOutputTokens', undefined)
+  const legacyPersistedOutputCap = migrateLegacyPersistedBudgets
+    && rawMaxOutputTokens === LEGACY_PERSISTED_MAX_OUTPUT_TOKENS
   config.maxOutputTokensExplicit = rawMaxOutputTokens !== undefined
+    && !legacyPersistedOutputCap
     && !(rawMaxOutputTokens === DEFAULTS.maxOutputTokens && implicitOutputBudgets.has(source))
   if (!config.maxOutputTokensExplicit) implicitOutputBudgets.add(config)
-  config.maxOutputTokens = positiveInt(rawMaxOutputTokens, DEFAULTS.maxOutputTokens)
+  config.maxOutputTokens = legacyPersistedOutputCap
+    ? DEFAULTS.maxOutputTokens
+    : positiveInt(rawMaxOutputTokens, DEFAULTS.maxOutputTokens)
   if (config.maxInputTokensExplicit && !config.maxOutputTokensExplicit && config.maxOutputTokens > config.maxInputTokens) {
     config.maxOutputTokens = config.maxInputTokens
   }

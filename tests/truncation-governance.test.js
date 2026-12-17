@@ -160,6 +160,42 @@ test('resolveEffectiveMaxOutputTokens 为思考模型与 audit 自动预留推�
   assert.equal(extractReasoningMetadata({ supportsThinking: true }).supportsReasoning, true)
 })
 
+test('旧版持久化的 2048 输出上限与 6000 输入上限在激活时退出，输出预算按模型能力与推理档位计算', () => {
+  const thinkingCap = resolveRouteCapacity({
+    modelInfo: {
+      context: { contextWindow: 200_000 },
+      maxOutputTokens: 32_768,
+      reasoning: { efforts: [{ id: 'low' }, { id: 'medium' }, { id: 'high' }], defaultEffort: 'medium' },
+    },
+  })
+  const legacyRaw = { maxInputTokens: 6000, maxOutputTokens: 2048, reasoningEffort: 'medium' }
+  const migrated = normalizeConfig(legacyRaw, { migrateLegacyPersistedBudgets: true }).config
+
+  assert.equal(migrated.maxInputTokensExplicit, false, '旧的 6000 输入上限不得再钳制输出预算')
+  assert.equal(migrated.maxOutputTokensExplicit, false, '旧的 2048 输出上限不得再锁死预算')
+  assert.equal(migrated.maxOutputTokens, 4096)
+  assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: thinkingCap, reasoningEffort: 'low', channel: 'tool' }), 8_192)
+  assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: thinkingCap, reasoningEffort: 'medium', channel: 'tool' }), 12_288)
+  assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: thinkingCap, reasoningEffort: 'high', channel: 'tool' }), 16_384)
+  assert.equal(legacyRaw.maxOutputTokens, 2048, '迁移不得改写原始配置对象')
+
+  // 模型的输出硬上限与窗口仍然钳制自动预算。
+  const smallerModel = resolveRouteCapacity({
+    modelInfo: {
+      context: { contextWindow: 200_000 },
+      maxOutputTokens: 10_000,
+      reasoning: { efforts: [{ id: 'low' }, { id: 'medium' }, { id: 'high' }], defaultEffort: 'medium' },
+    },
+  })
+  assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: smallerModel, reasoningEffort: 'high', channel: 'tool' }), 10_000)
+  assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: smallerModel, reasoningEffort: 'low', channel: 'tool' }), 8_192)
+
+  // 非旧默认值的显式上限仍由用户掌控。
+  const explicit = normalizeConfig({ maxInputTokens: 6000, maxOutputTokens: 6000 }, { migrateLegacyPersistedBudgets: true }).config
+  assert.equal(explicit.maxOutputTokensExplicit, true)
+  assert.equal(resolveEffectiveMaxOutputTokens({ config: explicit, routeCapacity: thinkingCap, reasoningEffort: 'high', channel: 'tool' }), 6_000)
+})
+
 test('长会话历史工具受有界最近窗口保护：60 条旧工具不虚撑分母，但紧邻短跟进前的 deploy_prod/edit_file 不被静默省略', () => {
   const messages = [{ role: 'user', human: true, content: '最初任务：排查系统故障' }]
   // 模拟 30 轮历史工程操作（每轮 pwsh + edit_file，合计 60 条历史工具消息，约 240 KB）

@@ -183,7 +183,7 @@ export function resolveRouteCapacity(input = {}) {
 }
 
 /** 旧版插件持久化默认输出上限（用于识别并提示迁移，绝不自动改写用户配置）。 */
-const LEGACY_PERSISTED_MAX_OUTPUT_TOKENS = 2048
+export const LEGACY_PERSISTED_MAX_OUTPUT_TOKENS = 2048
 
 /**
  * 计算本次顾问请求的实际 `maxTokens` 上限与来源元数据（将 API 硬顶与正文简洁建议解耦）。

@@ -168,7 +168,7 @@ export function apply(ctx, rawConfig) {
   // 会话事件观察器：认领人工请求、收集主模型的逐项回执、回合结束收口。
   const observeAudit = createAuditObserver({ auditState, insights })
 
-  const initialNorm = normalizeConfig(rawConfig)
+  const initialNorm = normalizeConfig(rawConfig, { migrateLegacyPersistedBudgets: true })
   // 把 route / strategy / scope / reasoningEffort 改成 union-of-consts，
   // 让 DSH Go 的原生配置表单把它们画成真正的选择器。
   // 目录是运行时才知道的，所以这里就地重建 Config 的字段；
@@ -193,7 +193,7 @@ export function apply(ctx, rawConfig) {
    * @returns {{ok: boolean, config: object, problems: string[]}} 归一化结果。
    */
   const current = () => {
-    const res = normalizeConfig(rawConfig)
+    const res = normalizeConfig(rawConfig, { migrateLegacyPersistedBudgets: true })
     if (pendingRouteOverride === null) return res
     const merged = {
       ...res.config,

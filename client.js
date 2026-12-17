@@ -71,13 +71,11 @@ window.__ModuleLoader__.load({
         reviewActionFailed: '操作失败',
         reviewTailReceived: '已附顾问审阅意见',
         reviewTailPartial: '已附顾问意见（审阅不完整）',
-        reviewTailFailed: '顾问本轮未给出意见',
         reviewTailAudit: '已附独立复核意见（谱系未核实）',
         reviewTailDisposition: '独立复核回执（谱系未核实）',
         reviewTailResponded: '主模型已回应',
         reviewTailFailuresCount: '本轮另有 {n} 次未完成',
         reviewTailShow: '查看建议',
-        reviewTailShowReason: '查看原因',
         reviewTailHide: '收起',
         stepsUnit: '步',
         scope: '生效范围',
@@ -271,13 +269,11 @@ window.__ModuleLoader__.load({
         reviewActionFailed: 'Action failed',
         reviewTailReceived: 'Advisor review attached',
         reviewTailPartial: 'Advisor advice attached (incomplete review)',
-        reviewTailFailed: 'Advisor gave no advice this turn',
         reviewTailAudit: 'Independent audit attached (lineage unverified)',
         reviewTailDisposition: 'Audit disposition (lineage unverified)',
         reviewTailResponded: 'main model responded',
         reviewTailFailuresCount: '{n} more incomplete this turn',
         reviewTailShow: 'View advice',
-        reviewTailShowReason: 'View reason',
         reviewTailHide: 'Hide',
         stepsUnit: 'steps',
         scope: 'Active main models',
@@ -604,7 +600,6 @@ window.__ModuleLoader__.load({
       '.ca-revisionTail{display:flex;flex-direction:column;gap:6px;padding:7px 10px;border:1px solid var(--dsw-alias-line-secondary,rgba(127,127,127,.18));border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-secondary,rgba(127,127,127,.04));font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#4b5563)}',
       '.ca-revisionHeader{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}',
       '.ca-revisionLabel{font-weight:500;color:var(--dsw-alias-label-primary,inherit)}',
-      '.ca-revisionTailFailed .ca-revisionLabel{color:var(--dsw-alias-state-danger,#b42318)}',
       '.ca-revisionResponded{color:var(--dsw-alias-label-tertiary,#6b7280)}',
       '.ca-revisionFailures{color:var(--dsw-alias-state-warning,#9a6700);font-variant-numeric:tabular-nums}',
       '.ca-revisionRoute{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary,#6b7280)}',
@@ -3425,7 +3420,8 @@ window.__ModuleLoader__.load({
         var data = latestNode.data
         var adviceText = data.advice || data.summary || ''
         var outcome = typeof data.outcome === 'string' && data.outcome !== '' ? data.outcome : 'advice'
-        var failed = outcome === 'failed'
+        // 失败已经由消息流里的失败行单独显示，尾注不再重复第二张卡。
+        if (outcome === 'failed') return null
         var partial = outcome === 'partial'
         var isAudit = outcome === 'audit'
         var isDisposition = outcome === 'disposition'
@@ -3433,17 +3429,13 @@ window.__ModuleLoader__.load({
         var disagreed = typeof data.disagreed === 'number' && Number.isFinite(data.disagreed) && data.disagreed > 0
           ? Math.floor(data.disagreed)
           : 0
-        var failureKind = typeof data.failureKind === 'string' ? data.failureKind : ''
-        // 尾注**不许把失败说成已附意见**：失败与不完整各有自己的口径，
-        // 「已按顾问意见修订」这类断言一律不再出现——「之后有助手回复」只说明主模型
+        // 尾注**不许声称已按顾问意见修订**：「之后有助手回复」只说明主模型
         // 回应过，证明不了它按顾问意见改了什么。
-        var labelText = failed
-          ? lang.reviewTailFailed
-          : partial
-            ? lang.reviewTailPartial
-            : isAudit
-              ? lang.reviewTailAudit
-              : isDisposition ? lang.reviewTailDisposition : lang.reviewTailReceived
+        var labelText = partial
+          ? lang.reviewTailPartial
+          : isAudit
+            ? lang.reviewTailAudit
+            : isDisposition ? lang.reviewTailDisposition : lang.reviewTailReceived
         var tailAuditBadge = ''
         if ((isAudit || isDisposition) && unresolved !== null) {
           var tailDisagreedText = isDisposition && disagreed > 0
@@ -3458,13 +3450,13 @@ window.__ModuleLoader__.load({
               : lang.reviewRowAllResolved
           }
         }
-        var respondedText = !failed && responded ? lang.reviewTailResponded : ''
-        var failuresChip = failedCount > 0 && !failed
+        var respondedText = responded ? lang.reviewTailResponded : ''
+        var failuresChip = failedCount > 0
           ? lang.reviewTailFailuresCount.replace('{n}', String(failedCount))
           : ''
 
         return h('div', {
-          className: failed ? 'ca-revisionTail ca-revisionTailFailed' : 'ca-revisionTail',
+          className: 'ca-revisionTail',
           'data-advisor-revision-tail': 'true',
           'data-outcome': outcome,
           'data-responded': responded ? 'true' : 'false',
@@ -3483,12 +3475,6 @@ window.__ModuleLoader__.load({
         respondedText ? h('span', { className: 'ca-revisionResponded' }, respondedText) : null,
         data.route ? h('span', { className: 'ca-reviewSep', 'aria-hidden': 'true' }) : null,
         data.route ? h('span', { className: 'ca-revisionRoute', title: data.route }, data.route) : null,
-        failed && failureKind !== '' ? h('span', { className: 'ca-reviewSep', 'aria-hidden': 'true' }) : null,
-        failed && failureKind !== '' ? h('span', {
-          className: 'ca-reviewFailureKind',
-          'data-advisor-review-failure-kind': failureKind,
-          title: failureKind,
-        }, lang.reviewRowFailureKind + lang.reviewRowFailureSep + failureKind) : null,
         parts.length > 1 ? h('span', { className: 'ca-revisionCount' }, '×' + parts.length) : null,
         failuresChip ? h('span', { className: 'ca-revisionFailures' }, failuresChip) : null,
         adviceText ? h('button', {
@@ -3496,7 +3482,7 @@ window.__ModuleLoader__.load({
           className: 'ca-revisionToggle',
           'aria-expanded': open,
           onClick: function () { setOpen(!open) },
-        }, open ? lang.reviewTailHide : (failed ? lang.reviewTailShowReason : lang.reviewTailShow)) : null),
+        }, open ? lang.reviewTailHide : lang.reviewTailShow) : null),
         open && adviceText ? h('div', {
           className: 'ca-revisionBody',
           'data-advisor-revision-body': 'true',

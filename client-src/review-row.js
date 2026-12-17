@@ -550,7 +550,8 @@ function createAdvisorReviewComponents(deps) {
     var data = latestNode.data
     var adviceText = data.advice || data.summary || ''
     var outcome = typeof data.outcome === 'string' && data.outcome !== '' ? data.outcome : 'advice'
-    var failed = outcome === 'failed'
+    // 失败已经由消息流里的失败行单独显示，尾注不再重复第二张卡。
+    if (outcome === 'failed') return null
     var partial = outcome === 'partial'
     var isAudit = outcome === 'audit'
     var isDisposition = outcome === 'disposition'
@@ -558,17 +559,13 @@ function createAdvisorReviewComponents(deps) {
     var disagreed = typeof data.disagreed === 'number' && Number.isFinite(data.disagreed) && data.disagreed > 0
       ? Math.floor(data.disagreed)
       : 0
-    var failureKind = typeof data.failureKind === 'string' ? data.failureKind : ''
-    // 尾注**不许把失败说成已附意见**：失败与不完整各有自己的口径，
-    // 「已按顾问意见修订」这类断言一律不再出现——「之后有助手回复」只说明主模型
+    // 尾注**不许声称已按顾问意见修订**：「之后有助手回复」只说明主模型
     // 回应过，证明不了它按顾问意见改了什么。
-    var labelText = failed
-      ? lang.reviewTailFailed
-      : partial
-        ? lang.reviewTailPartial
-        : isAudit
-          ? lang.reviewTailAudit
-          : isDisposition ? lang.reviewTailDisposition : lang.reviewTailReceived
+    var labelText = partial
+      ? lang.reviewTailPartial
+      : isAudit
+        ? lang.reviewTailAudit
+        : isDisposition ? lang.reviewTailDisposition : lang.reviewTailReceived
     var tailAuditBadge = ''
     if ((isAudit || isDisposition) && unresolved !== null) {
       var tailDisagreedText = isDisposition && disagreed > 0
@@ -583,13 +580,13 @@ function createAdvisorReviewComponents(deps) {
           : lang.reviewRowAllResolved
       }
     }
-    var respondedText = !failed && responded ? lang.reviewTailResponded : ''
-    var failuresChip = failedCount > 0 && !failed
+    var respondedText = responded ? lang.reviewTailResponded : ''
+    var failuresChip = failedCount > 0
       ? lang.reviewTailFailuresCount.replace('{n}', String(failedCount))
       : ''
 
     return h('div', {
-      className: failed ? 'ca-revisionTail ca-revisionTailFailed' : 'ca-revisionTail',
+      className: 'ca-revisionTail',
       'data-advisor-revision-tail': 'true',
       'data-outcome': outcome,
       'data-responded': responded ? 'true' : 'false',
@@ -608,12 +605,6 @@ function createAdvisorReviewComponents(deps) {
     respondedText ? h('span', { className: 'ca-revisionResponded' }, respondedText) : null,
     data.route ? h('span', { className: 'ca-reviewSep', 'aria-hidden': 'true' }) : null,
     data.route ? h('span', { className: 'ca-revisionRoute', title: data.route }, data.route) : null,
-    failed && failureKind !== '' ? h('span', { className: 'ca-reviewSep', 'aria-hidden': 'true' }) : null,
-    failed && failureKind !== '' ? h('span', {
-      className: 'ca-reviewFailureKind',
-      'data-advisor-review-failure-kind': failureKind,
-      title: failureKind,
-    }, lang.reviewRowFailureKind + lang.reviewRowFailureSep + failureKind) : null,
     parts.length > 1 ? h('span', { className: 'ca-revisionCount' }, '×' + parts.length) : null,
     failuresChip ? h('span', { className: 'ca-revisionFailures' }, failuresChip) : null,
     adviceText ? h('button', {
@@ -621,7 +612,7 @@ function createAdvisorReviewComponents(deps) {
       className: 'ca-revisionToggle',
       'aria-expanded': open,
       onClick: function () { setOpen(!open) },
-    }, open ? lang.reviewTailHide : (failed ? lang.reviewTailShowReason : lang.reviewTailShow)) : null),
+    }, open ? lang.reviewTailHide : lang.reviewTailShow) : null),
     open && adviceText ? h('div', {
       className: 'ca-revisionBody',
       'data-advisor-revision-body': 'true',

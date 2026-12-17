@@ -69,7 +69,7 @@ function nodeOf(mod, event, key = 'node-fail-1') {
   return { def, state, node }
 }
 
-test('客户端：失败提示单列成「顾问本轮未给出意见」，禁用引用/忽略与修订尾注', () => {
+test('客户端：失败提示只在消息流显示一张「顾问本轮未给出意见」卡，禁用引用/忽略并隐藏尾注', () => {
   const { harness, mod, nodeReg, tailReg } = mountClient()
   assert.ok(nodeReg && tailReg, '应注册顾问行与 turnTail')
 
@@ -106,7 +106,7 @@ test('客户端：失败提示单列成「顾问本轮未给出意见」，禁�
   assert.equal(findNodes(tree, n => n.props?.['data-advisor-review-action'] !== undefined).length, 0, '失败行不得出现引用/忽略按钮')
   harness.unmount()
 
-  // 尾注：即使本轮之后主模型又回复了，也只说「顾问本轮未给出意见」，绝不说「已附意见 / 已按顾问意见修订」。
+  // 同一失败已有消息流的失败行，turn 尾注不得重复显示第二张卡。
   const snapshot = {
     locations: { getTurn: turn => (turn === 1 ? ['node-draft', 'node-fail-1', 'node-rewrite'] : []) },
     nodes: new Map([
@@ -117,24 +117,7 @@ test('客户端：失败提示单列成「顾问本轮未给出意见」，禁�
   }
   const useChat = selector => selector(snapshot)
   const tail = harness.render(tailReg.component, { turn: { turn: 1 }, seq: 22, openFile: () => {}, useChat })
-  assert.ok(tail)
-  const tailText = collectText(tail).join(' ')
-  assert.ok(tailText.includes('顾问本轮未给出意见'), `尾注应说明没给出意见：${tailText}`)
-  assert.ok(tailText.includes('server_error'))
-  assert.ok(!tailText.includes('已附顾问审阅意见'), '失败不得被显示成已附意见')
-  assert.ok(!tailText.includes('已按顾问意见修订'), '失败不得被显示成已按顾问意见修订')
-  assert.ok(!tailText.includes('主模型已回应'), '失败行不谈主模型是否回应')
-  assert.equal(tail.props['data-outcome'], 'failed')
-  assert.equal(tail.props['data-responded'], 'true', '属性如实记录主模型后来回了话，但失败行不据此下任何结论')
-  assert.equal(tail.props['data-failures'], '1')
-  assert.equal(tail.props['data-revised'], undefined, '不再输出 data-revised：没有任何证据能支撑「已修订」')
-
-  // 展开尾注看到的是**原因**，不是建议。
-  findNodes(tail, n => n.type === 'button' && n.props?.className === 'ca-revisionToggle')[0].props.onClick()
-  const reopened = harness.rerender()
-  const reason = findNodes(reopened, n => n.props?.['data-advisor-revision-body'] === 'true')[0]
-  assert.ok(reason)
-  assert.ok(collectText(reason).join(' ').includes('本轮没有给出意见'))
+  assert.equal(tail, null, '失败行已经可见时，回合尾注不得重复渲染同一失败')
   harness.unmount()
 })
 

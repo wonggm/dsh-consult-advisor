@@ -128,8 +128,9 @@ Checkpoint Review leaves this off so it stays on-demand like MiniMax Code's norm
 > **no longer claims** "Revised after advisor review" — a later reply does not prove the main model
 > revised anything per the advice. When the advisor produced no advice this turn (failure / timeout /
 > not confirmed), the row is rendered **separately** as "Advisor gave no advice this turn" with the
-> failure kind: there is no advice to quote or ignore, so neither action is offered and the tail never
-> says "attached". Because DSH continues to iterate rapidly and `turn-stopping` or client slot
+> failure kind: there is no advice to quote or ignore, so neither action is offered. A failed review
+> shows one card only; the turn-end tail is omitted because the notice already shows the reason.
+> Because DSH continues to iterate rapidly and `turn-stopping` or client slot
 > semantics may change, re-run `node evaluation/probe-final-review.mjs` and verify the UI after host
 > upgrades.
 
@@ -228,6 +229,8 @@ See [SECURITY.md](.github/SECURITY.md) for details.
 | `decisionLogPath` / `decisionLogMaxBytes` / `decisionLogMaxFiles` | No (patch) | Log path and rotation thresholds |
 | `budgetMaxTokensPerSession` / `budgetMaxTokensPerDay` | No (patch) | Per-session / per-day advisor token caps, `0` = unlimited (single-process scope; known tokens from dispatched failures count) |
 | `auditPolicy` / `auditDepth` / `auditTemplate` / `auditFamilyPolicy` / `auditTimeoutMs` / `auditMarkTtlMs` | No (patch, no Settings UI) | Explicit independent audit channel settings (`off`\|`explicit`, fixed `blind`/`general`, lineage policy, 100s timeout, 30 min mark TTL); see [Explicit independent audit](#explicit-independent-audit-advisor-audit) |
+
+`maxOutputTokens` follows the advisor model and reasoning effort when it is not pinned. The model sets the ceiling. The effort sets the allowance. An old saved limit of `2048` output tokens, together with its paired `6000` input cap, is ignored at startup so this automatic budget applies. Other explicit values remain fixed.
 
 ## Contributing
 

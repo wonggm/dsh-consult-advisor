@@ -125,7 +125,8 @@ MiniMax Code 0.8.5 的 `createFinalReviewHook`。它适合希望「即使模型�
 > 「已附顾问审阅意见 · 主模型已回应」（不删除初答、也不改动宿主全局折叠设置）。
 > 尾注**不再断言**「已按顾问意见修订」——「之后有回复」证明不了主模型按顾问意见改了什么。
 > 顾问本轮没给出意见时（失败 / 超时 / 未确认），这一行**单列**为「顾问本轮未给出意见」并标出失败类别：
-> 没有建议可引用，也没有建议可忽略，所以不显示「引用 / 忽略」，尾注也不会说成「已附意见」。
+> 没有建议可引用，也没有建议可忽略，所以不显示「引用 / 忽略」。失败的审阅只显示这一张卡并直接给出原因，
+> 不再显示回合尾注，避免同一失败出现两次。
 > 此外，DSH 仍在持续迭代，后续 `agent/turn-stopping` 时机或客户端对话契约是否调整尚未可知，
 > 宿主升级后建议重跑 `node evaluation/probe-final-review.mjs` 复核。
 
@@ -224,6 +225,8 @@ MiniMax Code 0.8.5 的 `createFinalReviewHook`。它适合希望「即使模型�
 | `decisionLogPath` / `decisionLogMaxBytes` / `decisionLogMaxFiles` | 否（patch） | 日志路径与轮转阈值 |
 | `budgetMaxTokensPerSession` / `budgetMaxTokensPerDay` | 否（patch） | 会话内 / 每日的顾问 token 上限，`0` = 不限（单进程范围；已真实派发的已知 token 计入） |
 | `auditPolicy` / `auditDepth` / `auditTemplate` / `auditFamilyPolicy` / `auditTimeoutMs` / `auditMarkTtlMs` | 否（patch，无设置页入口） | 显式独立复核通道配置（`off`\|`explicit`、首版固定 `blind`/`general`、谱系策略、100s 超时、30 分钟标记有效期）；详见[显式独立复核](#显式独立复核advisor-audit) |
+
+`maxOutputTokens` 未固定时跟随顾问模型与推理档位。模型决定上限，推理档位决定预算。旧版保存的 `2048` 输出上限及其配对的 `6000` 输入上限会在启动时忽略，让自动预算生效。其他显式值仍保持不变。
 
 ## 参与维护
 
