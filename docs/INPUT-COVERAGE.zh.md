@@ -31,7 +31,7 @@ Mnemon 记录 `860d0711-6ddf-435a-9ff6-b00f406ce115` 涵盖 8 个会话。30 条
 | [会话重建](../src/conversation.js) | 默认最多 2,000 个事件；正文和参数有预览上限，部分消息另存原文或结构化参数 | 追踪源内容是否齐全，区分预览与外发数据 |
 | [原文检查与外发](../src/outbound.js) | 正文扫描上限 128 KiB，非结构化原始参数扫描上限 64 KiB；外发正文 24,000 字节，参数 2,000 字节 | 分离扫描资源限制和外发预算；结构化参数另查字段级裁剪 |
 | [会话窗口](../src/conversation.js#L502) | 优先首末人工消息，再从尾部向前装入；遇到放不下的消息即停止 | 为必要证据预留空间，避免一个大项挤掉更早的小项 |
-| [配置](../src/config.js) | `maxConversationBytes` 默认 120,000（省略且窗口可验证时 `tool`、显式 `audit` 与 `finalReview` 最高扩至 320,000；`proactive` 与未知窗口沿用 120,000；显式配置含 120,000 始终作为上限）；`maxOutputTokens` 默认 4096（省略时思考模型自动预留 8192–16384、`audit` 8192）；`maxEvents` 默认 4000 | 通过 `resolveModelInfo` 独立识别模型窗口与思考能力，保留用户显式上限 |
+| [配置](../src/config.js) | `maxConversationBytes` 默认 120,000（省略且窗口可验证时 `tool`、显式 `audit` 与 `finalReview` 使用模型剩余 Token 容量；`proactive` 与未知窗口沿用 120,000；显式配置含 120,000 始终作为上限）；`maxOutputTokens` 默认 4096（省略时思考模型自动预留 8192–16384、`audit` 8192）；`maxEvents` 默认 20000 | 通过 `resolveModelInfo` 独立识别模型窗口与思考能力，保留用户显式上限 |
 | [确认与改稿](../src/dispatch.js) | 改稿重新检查，超预算时会裁剪并再次确认 | 改稿产生新版本，重新规划并确认最终发送内容 |
 | [返回协议](../src/advisor-protocol.js) | 顾问返回正文默认 `maxResponseBytes` 为 32 KiB（可配 4–128 KiB） | 单独报告输出截断（含空正文 `truncated` 失败明细）；综合意见缺尾也影响最终结论 |
 

@@ -115,6 +115,23 @@ test('B1 流抛出带图片错误码的 401 时不去图重发', async () => {
   const { sent } = await run('tool', { image: image(), thrown: { statusCode: 401, code: 'UNSUPPORTED_IMAGE' } })
   assert.equal(sent.length, 1)
 })
+
+test('图片超过宿主路由预算时移除最旧图片后重试，并如实报告缺图', async () => {
+  const error = Object.assign(new Error('request images exceed the route image budget; 1 more oldest occurrence(s) must be offloaded.'), {
+    code: 'IMAGE_OFFLOAD_REQUIRED',
+    failure: { code: 'IMAGE_OFFLOAD_REQUIRED', message: 'request images exceed the route image budget', offloadImages: 1 },
+  })
+  const attached = image()
+  attached.attachment = { attachmentId: `sha256:${'a'.repeat(64)}`, bytes: 100, mediaType: 'image/png', width: 10, height: 10 }
+  const results = await run('tool', { thrown: error, image: attached })
+  assert.equal(results.sent.length, 2)
+  const imageBlocks = request => request.messages[0].content.filter(block => block.type === 'image')
+  assert.equal(imageBlocks(results.sent[0]).length, 1, '首次请求仍带图')
+  assert.equal(imageBlocks(results.sent[1]).length, 0, '重试已移除指定数量的最旧图片')
+  assert.match(results.sent[1].messages[0].content[0].text, /oldest image\(s\) were omitted/)
+  assert.equal(results.result.status, 'ok')
+  assert.ok(results.result.partialReasons?.includes('images_missing'))
+})
 for (const end of ['stop', 'max-tokens', 'overflow']) {
   for (const attempts of [0, 1, 2]) {
     for (const reply of ['NO_CONCERNS', '[nit] minor', '[blocker] missing test']) {

@@ -33,9 +33,9 @@
         routeSandbox: false
         # Omit maxInputTokens, maxOutputTokens, maxConversationBytes, and maxEvents so
         # built-in adaptive defaults apply: tool, explicit audit, and finalReview calls
-        # with a verified window adapt up to 320000 bytes (proactive and unknown windows
-        # keep 120000; explicit values including 120000 always act as the upper bound),
-        # thinking models auto-reserve output headroom (8192-16384), and maxEvents uses 4000.
+        # with a verified window use the model's remaining token capacity (proactive and unknown
+        # windows stay at 120000; any explicit value including 120000 is the ceiling),
+        # thinking models auto-reserve output headroom (8192-16384), and maxEvents uses 20000.
         # Set any of these keys explicitly to pin a fixed cap.
         # true = preview confirmation before each send; false = direct send.
         confirmBeforeSend: false

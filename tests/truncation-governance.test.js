@@ -185,7 +185,7 @@ test('旧版持久化的 2048/6000 输出输入上限与 120000/2000 上下文�
   assert.equal(migrated.maxOutputTokens, 4096)
   assert.equal(migrated.maxConversationBytesExplicit, false, '旧的 120000 对话上限让位给按模型窗口计算的自适应预算')
   assert.equal(migrated.maxConversationBytes, 120_000)
-  assert.equal(migrated.maxEvents, 4000, '旧的 2000 事件窗口回到当前默认 4000')
+  assert.equal(migrated.maxEvents, 20000, '旧的 2000 事件窗口回到当前默认 20000')
   assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: thinkingCap, reasoningEffort: 'low', channel: 'tool' }), 8_192)
   assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: thinkingCap, reasoningEffort: 'medium', channel: 'tool' }), 12_288)
   assert.equal(resolveEffectiveMaxOutputTokens({ config: migrated, routeCapacity: thinkingCap, reasoningEffort: 'high', channel: 'tool' }), 16_384)
@@ -301,7 +301,7 @@ test('focus_too_long 在同一轮内限流落盘（最多 3 条），防止循�
   assert.equal(logged.length, 3, '同轮连续 20 次 focus_too_long 最多落盘 3 条，保护已派发账本')
 })
 
-test('tool 通道端到端：通过 resolveModelInfo 激活思考 maxTokens=16384、320KB 自适应预算与 maxEvents 透传，并记录空正文截断明细', async () => {
+test('tool 通道端到端：通过 resolveModelInfo 激活思考 maxTokens=16384、按模型窗口计算的自适应预算与 maxEvents 透传，并记录空正文截断明细', async () => {
   const preparedCalls = []
   const sentPayloads = []
   const observedMaxEvents = []
@@ -383,14 +383,14 @@ test('tool 通道端到端：通过 resolveModelInfo 激活思考 maxTokens=1638
     modelSelection: { provider: 'openai', model: 'gpt-5' },
   })
 
-  // 1) 正常完成：验证 maxTokens=16384、180KB 当前证据完整送达且 2400 条事件未触发 source_overflow（maxEvents=4000 生效）
+  // 1) 正常完成：验证 maxTokens=16384、180KB 当前证据完整送达且 2400 条事件未触发 source_overflow
   const okRes = await tool.execute({ phase: 'solve', focus: '核对大证据是否完整' }, exec())
   assert.equal(okRes.status, 'ok')
   assert.equal(preparedCalls[0].maxTokens, 16_384)
-  assert.ok(sentPayloads[0].includes('_TAIL_OK'), '180KB 当前证据应在 320KB 自适应预算内完整送达')
+  assert.ok(sentPayloads[0].includes('_TAIL_OK'), '180KB 当前证据应在自适应预算内完整送达')
   assert.equal(okRes.payloadTruncated, undefined)
   assert.equal(okRes.coverage.unknownDenominator, false)
-  assert.equal(okRes.coverage.status, 'compacted')
+  assert.equal(okRes.coverage.status, 'complete')
   assert.equal(observedMaxEvents.length, 1)
 
   // 2) 空正文截断失败：验证记录 outputTruncation 与可操作提示

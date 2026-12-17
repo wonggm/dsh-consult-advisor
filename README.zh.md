@@ -149,6 +149,7 @@ MiniMax Code 0.8.5 的 `createFinalReviewHook`。它适合希望「即使模型�
 - **连通性测活**：设置页「测试应答」按钮与 `/advisor test` 共用真实路由探活。
 - **读取宿主模型目录**：`/advisor models` 列出这个宿主当前支持的 provider / model（引擎侧读 `ctx.llm`，与桌面端选择器同一份数据）。
 - **跨厂商多模态降级**：顾问路由以不支持或附件损坏为由拒绝图像时，自动剥离图片并降级纯文本重试一次。被拒绝的路线会在本次进程内记住，后续请求在派发前就省略图片。
+- **审阅时的图片上限**：顾问沿用宿主记录的图片卸载决定。若所选路线返回图片数量或字节预算超限错误，请求会按错误给出的张数移除最旧图片后重试一次，并在结果中如实标记这些图片未被审阅。
 - **轻量运行统计**：设置页「本次运行统计」卡片与 `/advisor status` 展示调用次数、成败、平均耗时与累计 token 用量（纯元数据，不记录正文）。
 - **决策日志**：每次介入的元数据写入 `$DSH_HOME/consult-advisor/decisions.jsonl`——时间、会话、通道、**写入方的插件版本**（旧记录归 `unknown`）、结局、耗时、token 与建议正文的 SHA-256 前 12 位。**正文与任何对话内容都不落盘**；按字节轮转，默认保留 3 个文件，可在设置里关掉。
 - **采纳推断**：建议送达之后主模型做了什么，决定这条建议算不算数——做了写类操作记 `write`，收尾复核后补充/改写了回复记 `rewrite`，回合结束仍无信号记 `none`。
@@ -195,7 +196,7 @@ MiniMax Code 0.8.5 的 `createFinalReviewHook`。它适合希望「即使模型�
 | `redactBeforeSend` | `true` | 发送前脱敏路径、邮箱、长编号 |
 | `secretPolicy` | `mask` | 命中高置信凭据时打码；`block` 则整次拦截 |
 | `confirmBeforeSend` | 安装补丁写入 `false`（代码归一化默认 `true`） | `true` 时每次外发前都要你确认预览。新装按补丁对常规通道走静默外发（含备用路由整包重试，不再逐次确认），设置页显示静默外发状态行与开关；**显式独立复核（`/advisor audit`）不受静默补丁影响，派发前始终强制展示整包预览并需确认**；改配置或升级后请以实际 profile 为准 |
-| `maxConversationBytes` | `120000`（`tool`、`audit` 与 `finalReview` 可自适应） | 省略且窗口可验证时（经 `resolveModelInfo` / 目录 / `modelContextWindow`），`tool`、显式 `audit` 与 `finalReview` 最高扩至 `320000` 字节；`proactive` 与未知窗口沿用 `120000`；显式配置（含 `120000`）始终作为上限。系统策略、附注、槽位与图片块另计。 |
+| `maxConversationBytes` | `120000`（`tool`、`audit` 与 `finalReview` 按模型窗口自动计算） | 省略且窗口可验证时（经 `resolveModelInfo` / 目录 / `modelContextWindow`），`tool`、显式 `audit` 与 `finalReview` 使用模型剩余 Token 容量换算出的字节预算；`proactive` 与未知窗口沿用 `120000`；显式配置（含 `120000`）始终作为上限。系统策略、附注、槽位与图片块另计。 |
 
 细节见 [安全策略](docs/SECURITY.zh.md)（[English](.github/SECURITY.md)）。
 
@@ -219,7 +220,7 @@ MiniMax Code 0.8.5 的 `createFinalReviewHook`。它适合希望「即使模型�
 | `fallbackRoute` | 是 | `provider/model`，主路由限流 / 5xx / 不可用时重试一次；留空表示不降级 |
 | `budgetMaxCallsPerSession` / `budgetMaxCallsPerDay` | 是 | 会话内 / 每日的顾问调用次数上限，`0` = 不限（单进程范围；已真实派发的失败也计入） |
 | `pilotPreset` | 否（patch） | 试点 preset；空串表示不筛选 |
-| `maxConversationBytes` / `maxOutputTokens` / `maxEvents` / `maxFocusCodePoints` | 否（patch） | 转录字节预算（默认 `120000`，省略且窗口可验证时 `tool`、显式 `audit` 与 `finalReview` 最高扩至 `320000`，`proactive` 与未知窗口沿用 `120000`，显式配置含 `120000` 始终作为上限） / 输出 Token 上限（默认 `4096`，省略时思考模型自动预留 `8192–16384`、`audit` `8192`，本地正文上限 `maxResponseBytes` 默认 `32768`） / 本地事件窗口上限（默认 `4000`） / `focus` 提问码点上限（默认 `2048`，范围 `256–8192`，超限显式拒发并回报精确码点数与超出量；**隐私提示**：`focus` 在 `privacyTier=summary` 下同样会外发，调大上限会放大自由文本外发面，最小化场景建议保持默认） |
+| `maxConversationBytes` / `maxOutputTokens` / `maxEvents` / `maxFocusCodePoints` | 否（patch） | 转录字节预算（默认 `120000`，省略且窗口可验证时 `tool`、显式 `audit` 与 `finalReview` 使用模型剩余 Token 容量，`proactive` 与未知窗口沿用 `120000`，显式配置含 `120000` 始终作为上限） / 输出 Token 上限（默认 `4096`，省略时思考模型自动预留 `8192–16384`、`audit` `8192`，本地正文上限 `maxResponseBytes` 默认 `32768`） / 本地事件窗口上限（默认 `20000`） / `focus` 提问码点上限（默认 `2048`，范围 `256–8192`，超限显式拒发并回报精确码点数与超出量；**隐私提示**：`focus` 在 `privacyTier=summary` 下同样会外发，调大上限会放大自由文本外发面，最小化场景建议保持默认） |
 | `contextMode` / `reviewProfile` | 否（patch） | `full` / `compact`；`general` / `security`。**实际来源**：安装补丁不写死 `contextMode`；工具通道与收尾复核按 `args.context` → 显式配置的 `contextMode` → `breakthrough` 策略下 `compact` → 否则 `full`；定时巡检在未显式配置时固定 `compact` |
 | `confirmBeforeSend` | 是 | 常规单包通道逐次确认预览（关闭时设置页展示静默外发与备用路由整包重发提示）。**实际来源**：代码归一化默认 `true`，安装补丁（`cordis.patch.yml`）写入 `false`；用户明确选「不发送」后同一任务的自动通道不再追问。**tool 多批计划即使该开关为 `false` 也必须先做一次整计划确认**；预览覆盖每个证据分块、综合调用、重试/备用路由上限与最坏物理派发次数。自动收尾复核 / proactive 不继承 tool 分批，始终单包。**独立复核（`/advisor audit`）不受此开关限制，派发前强制整包预览确认** |
 | `routeContract` / `routeTransport` / `routeSandbox` | 否（patch） | 单次派发契约、CLI 传输钉死、沙箱开关 |

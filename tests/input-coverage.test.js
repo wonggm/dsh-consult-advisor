@@ -134,12 +134,17 @@ async function replayLongTool({ bytes = 200_000, known = true, edited = false, .
   return { result, sent: ctx.sent.map(req => req.messages[0].content[0].text), text }
 }
 
-test('工具入口：可信窗口缺省可完整送达 200 KB，320 KB 封顶，显式和未知仍为 120 KB', async () => {
+test('工具入口：可信窗口缺省按模型剩余窗口送达长证据，显式和未知仍为 120 KB', async () => {
   const full = await replayLongTool()
   assert.equal(full.sent.length, 1)
   assert.ok(full.sent[0].includes(full.text))
   assert.equal(full.result.coverage.status, 'complete')
-  for (const [opts, expected] of [[{ bytes: 360_000 }, 320_000], [{ maxConversationBytes: 120_000 }, 120_000], [{ known: false }, 120_000]]) {
+  // 20 万窗口的模型不再被旧 320 KB 硬上限限制，36 万字节的证据可以完整送达。
+  const bigger = await replayLongTool({ bytes: 360_000 })
+  assert.equal(bigger.sent.length, 1)
+  assert.ok(bigger.sent[0].includes('_ORIGINAL_END'))
+  assert.equal(bigger.result.coverage.status, 'complete')
+  for (const [opts, expected] of [[{ maxConversationBytes: 120_000 }, 120_000], [{ known: false }, 120_000]]) {
     const { result, sent } = await replayLongTool(opts)
     assert.equal(result.inputTruncation?.maxConversationBytes, expected)
     assert.equal(result.coverage.batchSkipReason, 'disabled_by_config')

@@ -552,6 +552,8 @@ test('安全审查回归 #11：图片块字段白名单快照剥离 attachment.p
       attachmentId: 'att-1',
       bytes: 1234,
       mediaType: 'image/png',
+      width: 1280,
+      height: 720,
       path: 'C:\\Users\\Alice\\Desktop\\secret.png',
       name: 'alice-medical-report.png',
     },
@@ -561,7 +563,7 @@ test('安全审查回归 #11：图片块字段白名单快照剥离 attachment.p
     type: 'image',
     data: 'AAAA',
     mediaType: 'image/png',
-    attachment: { attachmentId: 'att-1', bytes: 1234, mediaType: 'image/png' },
+    attachment: { attachmentId: 'att-1', bytes: 1234, mediaType: 'image/png', width: 1280, height: 720 },
   }])
   const gated = applyImageLimits([rawBlock], { enabled: true, maxImages: 4, maxBytes: 1_000_000 })
   assert.deepEqual(gated.images, split.images)
@@ -614,6 +616,8 @@ test('安全审查回归 #21：sessionQuery 施加 maxEvents 上限 + 单条原�
     {},
     { id: 's-big' },
     undefined,
+    undefined,
+    2_000,
   )
   assert.equal(snapClean.overflow, true)
   assert.ok(snapClean.events.length <= 2100)
@@ -638,6 +642,8 @@ test('安全审查回归 #21：sessionQuery 施加 maxEvents 上限 + 单条原�
     {},
     { id: 's-big-secret' },
     undefined,
+    undefined,
+    2_000,
   )
   const outSecret = prepareAdvisorOutbound(buildConversation(snapSecret.events).messages, {
     contextMode: 'compact',

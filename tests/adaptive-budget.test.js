@@ -30,7 +30,7 @@ test('二次归一化保留原始配置来源，显式覆盖不沿用旧的缺�
   }
 })
 
-test('主动 tool、显式 audit 与 finalReview 且缺省上限时，可信窗口取安全容量与 320000 的交集', () => {
+test('主动 tool、显式 audit 与 finalReview 且缺省上限时，可用字节由已核实模型的剩余窗口决定', () => {
   const config = normalized(normalized({}))
   const catalog = capacity(200_000)
   const route = resolveRouteCapacity({ preparedConfig: { contextWindow: 1_000_000 } })
@@ -38,10 +38,21 @@ test('主动 tool、显式 audit 与 finalReview 且缺省上限时，可信窗�
   for (const channel of ['tool', 'audit', 'finalReview']) {
     for (const source of [catalog, route, nested]) {
       const budget = computeEvidenceBudget({ ...config, channel, capacity: source })
-      assert.equal(budget.maxConversationBytes, 320_000)
-      assert.equal(budget.effectiveConversationBytes, 320_000)
+      assert.equal(budget.maxConversationBytes, budget.tokenDerivedBytes)
+      assert.equal(budget.effectiveConversationBytes, budget.tokenDerivedBytes)
+      assert.equal(budget.bottleneck, 'model_window')
     }
   }
+  const small = computeEvidenceBudget({ ...config, channel: 'tool', capacity: catalog })
+  const large = computeEvidenceBudget({ ...config, channel: 'tool', capacity: route })
+  assert.ok(small.effectiveConversationBytes > 320_000, '20 万窗口的模型不再被旧的 32 万字节硬上限压住')
+  assert.ok(large.effectiveConversationBytes > 1_500_000, '100 万窗口的模型应能容纳当前长会话')
+  assert.ok(large.effectiveConversationBytes > small.effectiveConversationBytes)
+  const pinned = computeEvidenceBudget({
+    ...config, channel: 'tool', capacity: route, maxConversationBytes: 640_000, maxConversationBytesExplicit: true,
+  })
+  assert.equal(pinned.maxConversationBytes, 640_000, '显式配置仍是上限')
+  assert.equal(pinned.effectiveConversationBytes, 640_000)
 })
 
 test('显式 120000、未知窗口与自动通道都保持原行为', () => {

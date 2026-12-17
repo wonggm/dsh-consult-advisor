@@ -26,7 +26,7 @@ export const MAX_MESSAGE_BYTES = 24_000
 export const MAX_TOOL_ARGS_BYTES = 2_000
 
 /** 会话事件读取与重建的默认上限（防止超长会话同步全量扫描冻结宿主）。 */
-export const DEFAULT_MAX_SESSION_EVENTS = 2_000
+export const DEFAULT_MAX_SESSION_EVENTS = 20_000
 
 /**
  * 图片块字段白名单快照：只保留允许转发的最小字段集，剥离 `attachment.path`/`name`、`alt`、`exif`、`url` 等
@@ -47,6 +47,8 @@ export function sanitizeImageBlock(block) {
       att.bytes = block.attachment.bytes
     }
     if (typeof block.attachment.mediaType === 'string') att.mediaType = block.attachment.mediaType
+    if (typeof block.attachment.width === 'number' && Number.isSafeInteger(block.attachment.width) && block.attachment.width > 0) att.width = block.attachment.width
+    if (typeof block.attachment.height === 'number' && Number.isSafeInteger(block.attachment.height) && block.attachment.height > 0) att.height = block.attachment.height
     if (Object.keys(att).length > 0) out.attachment = att
   }
   return out
@@ -193,13 +195,15 @@ export function isHumanMessage(message) {
 /**
  * 把内容块数组压成纯文本；图片保留为可转发的块。
  * @param {readonly object[]} blocks 内容块。
- * @returns {{text: string, images: object[]}} 文本与图片块。
+ * @param {ReadonlySet<number>} [offloadedIndexes] 宿主 `image/offload` 已移出的图片序号。
+ * @returns {{text: string, images: object[], offloadedImages?: number}} 文本与图片块。
  */
-export function splitBlocks(blocks) {
+export function splitBlocks(blocks, offloadedIndexes) {
   if (!Array.isArray(blocks)) return { text: '', images: [] }
   const parts = []
   const images = []
   let offloadedImages = 0
+  let imageIndex = 0
   for (const block of blocks) {
     if (block === null || typeof block !== 'object') continue
     if (block.type === 'text' && typeof block.text === 'string') {
@@ -207,7 +211,11 @@ export function splitBlocks(blocks) {
       continue
     }
     if (block.type === 'image') {
-      if (block.offloaded !== true) {
+      // 宿主的 `image/offload` 决定哪些旧图片不再进入模型请求。顾问看到同一份可见图片，
+      // 才能让“缺图”提示与宿主一致，也避免重新发送宿主已经移出的图片后触发路由拒收。
+      const offloaded = block.offloaded === true || offloadedIndexes?.has(imageIndex) === true
+      imageIndex += 1
+      if (!offloaded) {
         const clean = sanitizeImageBlock(block)
         if (clean !== null) images.push(clean)
         parts.push('[image]')
@@ -383,7 +391,22 @@ export function buildConversation(events) {
   const replacedToolResultSeqs = new Set()
   const replacedRanges = []
   const toolResultEventsByCall = new Map()
+  const offloadedImageIndexes = new Map()
   for (const event of events) {
+    if (event.type === 'image/offload' && Array.isArray(event.data?.targets)) {
+      for (const target of event.data.targets) {
+        if (!Number.isSafeInteger(target?.seq) || !Array.isArray(target.imageIndexes)) continue
+        let indexes = offloadedImageIndexes.get(target.seq)
+        if (indexes === undefined) {
+          indexes = new Set()
+          offloadedImageIndexes.set(target.seq, indexes)
+        }
+        for (const index of target.imageIndexes) {
+          if (Number.isSafeInteger(index) && index >= 0) indexes.add(index)
+        }
+      }
+      continue
+    }
     if (event.type === 'tool/call' && typeof event.data?.callId === 'string') {
       const rawArgs = event.data.arguments ?? event.data.args ?? event.data.input
       const args = formatToolArgs(rawArgs)
@@ -493,7 +516,7 @@ export function buildConversation(events) {
         })
         continue
       }
-      const { text, images, offloadedImages } = splitBlocks(message.content)
+      const { text, images, offloadedImages } = splitBlocks(message.content, offloadedImageIndexes.get(event.seq))
       if (text.trim().length === 0 && images.length === 0) continue
       const clipped = clip(text)
       userMessages.push(clipped.text)
@@ -540,7 +563,7 @@ export function buildConversation(events) {
       const args = meta?.args ?? ''
       const argsData = meta?.argsData
       const rawArgsText = meta?.rawArgsText
-      const { text, images, offloadedImages } = splitBlocks(message.content)
+      const { text, images, offloadedImages } = splitBlocks(message.content, offloadedImageIndexes.get(event.seq))
       if (text.trim().length === 0 && images.length === 0 && args.length === 0 && rawArgsText === undefined) continue
       toolResultCount += 1
       const clipped = clip(text)

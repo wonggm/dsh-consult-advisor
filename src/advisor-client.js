@@ -33,6 +33,10 @@ function textOnlyRetryNote(imageCount) {
   return `\n\n[Note: ${imageCount} image(s) from the conversation were omitted because the advisor route rejected them.]`
 }
 
+function imageOffloadRetryNote(imageCount) {
+  return `\n\n[Note: ${imageCount} oldest image(s) were omitted because this route's image budget was reached. Review the remaining text and images with that limit in mind.]`
+}
+
 // Adapters whose auxiliary path may re-dispatch below prepared.stream and whose
 // native tool isolation is unattested. Config decides the contract explicitly,
 // so adding a provider here does not silently reopen the boundary.
@@ -110,6 +114,8 @@ function errorCode(error) {
  */
 function buildThrownFailure(error) {
   const code = errorCode(error)
+  const rawOffload = error?.failure?.offloadImages ?? error?.offloadImages
+  const offloadImages = Number.isSafeInteger(rawOffload) && rawOffload > 0 ? rawOffload : undefined
   const httpStatus = failureHttpStatus(error)
     ?? (error !== null && typeof error === 'object'
       ? failureHttpStatus(error.error) ?? failureHttpStatus(error.cause)
@@ -129,7 +135,7 @@ function buildThrownFailure(error) {
       ...(httpStatus === undefined ? {} : { status: httpStatus }),
     }
     : undefined
-  return { code, httpStatus, failure }
+  return { code, httpStatus, failure, ...(offloadImages === undefined ? {} : { offloadImages }) }
 }
 
 /**
@@ -247,6 +253,27 @@ async function requestWithRetry(ctx, request) {
   }
   const raw = await dispatchOnce(ctx, request)
   request.collectReservation?.(raw.reservation)
+  // 宿主适配器在图片数量或字节数超限时，以稳定错误码告知还需移出多少张最旧的图片。
+  // 顾问请求不经过主模型的恢复通道，因此这里去掉同一批最旧图片后重试一次。
+  if (imageCount > 0 && raw.status === 'unavailable' && raw.code === 'IMAGE_OFFLOAD_REQUIRED'
+    && Number.isSafeInteger(raw.offloadImages) && raw.offloadImages > 0 && !request.signal?.aborted) {
+    const remaining = request.images.slice(raw.offloadImages)
+    const omitted = imageCount - remaining.filter(img => img !== null && typeof img === 'object' && img.type === 'image').length
+    if (omitted > 0) {
+      request.settleBeforeRetry?.(raw)
+      const target = Object.freeze({
+        ...request,
+        images: Object.freeze(remaining),
+        payloadText: `${request.payloadText}${imageOffloadRetryNote(omitted)}`,
+      })
+      const blocked = await request.confirmRetry?.(target, `图片超出路由上限：移除最早 ${omitted} 张后重发。`)
+      if (blocked) return blocked
+      const retry = await dispatchOnce(ctx, target)
+      request.collectReservation?.(retry.reservation)
+      if (retry.status === 'ok') return { ...retry, imagesOmitted: true, imagesOffloadedByRoute: omitted }
+      return decorateFailure(retry)
+    }
+  }
   // 跨厂商兜底：若选中的顾问模型不支持图像输入（且未处于单次派发强约束的 antigravity 路由），
   // 自动剥离图片降级纯文本重试一次，避免顾问直接报错不可用。
   const observed = isObservableRoute(request.provider)
@@ -473,6 +500,7 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
       reason: thrown.code === undefined ? 'route_unavailable' : `route_unavailable:${thrown.code}`,
       ...thrown.code === undefined ? {} : { code: thrown.code },
       ...thrown.httpStatus === undefined ? {} : { httpStatus: thrown.httpStatus },
+      ...thrown.offloadImages === undefined ? {} : { offloadImages: thrown.offloadImages },
       ...thrown.failure === undefined ? {} : { failure: thrown.failure },
     }
   }
@@ -531,6 +559,7 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
       reason: 'dispatch_failed',
       ...thrown.code === undefined ? {} : { code: thrown.code },
       ...thrown.httpStatus === undefined ? {} : { httpStatus: thrown.httpStatus },
+      ...thrown.offloadImages === undefined ? {} : { offloadImages: thrown.offloadImages },
       ...thrown.failure === undefined ? {} : { failure: thrown.failure },
     }
   }
@@ -647,6 +676,7 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
         ...(Number.isSafeInteger(maxTokens) && maxTokens > 0 ? { maxOutputTokens: maxTokens } : {}),
         ...thrown.code === undefined ? {} : { code: thrown.code },
         ...thrown.httpStatus === undefined ? {} : { httpStatus: thrown.httpStatus },
+        ...thrown.offloadImages === undefined ? {} : { offloadImages: thrown.offloadImages },
         ...thrown.failure === undefined ? {} : { failure: thrown.failure },
         ...usage === undefined ? {} : { usage },
         ...observation === undefined ? {} : { observation },
@@ -660,6 +690,7 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
       ...(Number.isSafeInteger(maxTokens) && maxTokens > 0 ? { maxOutputTokens: maxTokens } : {}),
       ...thrown.code === undefined ? {} : { code: thrown.code },
       ...thrown.httpStatus === undefined ? {} : { httpStatus: thrown.httpStatus },
+      ...thrown.offloadImages === undefined ? {} : { offloadImages: thrown.offloadImages },
       ...thrown.failure === undefined ? {} : { failure: thrown.failure },
     }
   }

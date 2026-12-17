@@ -52,8 +52,8 @@ export const DEFAULTS = Object.freeze({
   maxChunkRetries: 1,
   // focus 提问文本上限（去首尾空白后的 Unicode 码点数，允许范围 256–8192，默认 2048；超限显式拒发并回报精确码点数）。
   maxFocusCodePoints: 2048,
-  // 会话事件窗口上限：有界读取最近事件并保留首条人工锚点，减少长会话触发 source_overflow。
-  maxEvents: 4000,
+  // 会话事件窗口上限：有界读取最近事件并保留首条人工锚点。长会话需要更大的窗口才能完整审阅。
+  maxEvents: 20000,
   // 外发前是否弹一次确认预览。MiniMax 只在开启时提示一次；本机保留逐次确认
   // 作为默认（本机外发闸门），需要完全对齐 MiniMax 行为时设为 false。
   confirmBeforeSend: true,

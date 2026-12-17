@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { buildConversation, compactConversation, COMPACT_TOOL_KEEP, formatToolArgs, OMITTED_MARKER, splitBlocks, trimConversation } from '../src/conversation.js'
+import { boundSessionEvents, buildConversation, compactConversation, COMPACT_TOOL_KEEP, DEFAULT_MAX_SESSION_EVENTS, formatToolArgs, OMITTED_MARKER, splitBlocks, trimConversation } from '../src/conversation.js'
 import { renderConversation } from '../src/outbound.js'
 import { mainModelSection } from '../src/policy.js'
 import { cutToBytes, cutToBytesKeepingEnds } from '../src/redaction.js'
@@ -62,6 +62,28 @@ test('图片保留为块并留下占位；已 offload 的图片不再带原块',
   assert.equal(images.length, 1)
   assert.ok(text.includes('[image]'))
   assert.ok(text.includes('[image (offloaded)]'))
+})
+
+test('宿主记录的 image/offload 在重建对话时生效，旧图片不再随顾问请求外发', () => {
+  const ref = id => ({ type: 'image', attachment: { attachmentId: id, bytes: 10, mediaType: 'image/png', width: 2, height: 3 } })
+  const conversation = buildConversation([
+    { type: 'user/message', seq: 1, data: { source: { kind: 'user' }, content: [{ type: 'text', text: '看图' }, ref('a'), ref('b'), ref('c')] } },
+    { type: 'image/offload', seq: 2, data: { targets: [{ seq: 1, imageIndexes: [0, 2] }] } },
+  ])
+  assert.equal(conversation.messages.length, 1)
+  assert.equal(conversation.messages[0].offloadedImages, 2)
+  assert.deepEqual(conversation.messages[0].images.map(image => image.attachment.attachmentId), ['b'])
+  assert.match(conversation.messages[0].content, /\[image \(offloaded\)\][\s\S]*\[image\][\s\S]*\[image \(offloaded\)\]/)
+})
+
+test('默认事件窗口覆盖 5641 条事件的真实长会话，不产生 source_overflow', () => {
+  assert.equal(DEFAULT_MAX_SESSION_EVENTS, 20_000)
+  const events = Array.from({ length: 5641 }, (_, i) => ({ seq: i + 1, type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'x' }] } } }))
+  const bounded = boundSessionEvents(events, DEFAULT_MAX_SESSION_EVENTS)
+  assert.equal(bounded.overflow, false)
+  assert.equal(bounded.droppedEvents, 0)
+  assert.equal(bounded.events.length, 5641)
+  assert.equal(boundSessionEvents(events, 4000).overflow, true, '显式较小窗口仍按上限裁剪')
 })
 
 test('trimConversation 汇总保留消息里的图片块', () => {
