@@ -69,7 +69,7 @@ function failureHttpStatus(failure) {
 }
 
 const EXPLICIT_IMAGE_UNSUPPORTED_CODES =
-  /^(?:UNSUPPORTED_IMAGE|IMAGE_NOT_SUPPORTED|VISION_NOT_SUPPORTED|MULTIMODAL_NOT_SUPPORTED|UNSUPPORTED_MEDIA_TYPE|INVALID_IMAGE|INVALID_MODALITY|BAD_REQUEST|INVALID_REQUEST_ERROR|INVALID_ARGUMENT)$/i
+  /^(?:UNSUPPORTED_IMAGE|IMAGE_NOT_SUPPORTED|VISION_NOT_SUPPORTED|MULTIMODAL_NOT_SUPPORTED|UNSUPPORTED_MEDIA_TYPE|INVALID_IMAGE|INVALID_MODALITY|ATTACHMENT_CORRUPT|BAD_REQUEST|INVALID_REQUEST_ERROR|INVALID_ARGUMENT)$/i
 
 function readStableCode(value) {
   return typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : undefined
@@ -115,7 +115,7 @@ function buildThrownFailure(error) {
 }
 
 /**
- * 判断一次带图请求的失败是否像“顾问模型不支持图像输入”。
+ * 判断一次带图请求的失败是否可归因于图片附件被上游拒绝。
  * 必须具备明确 400 状态码或明确机器错误码，防止无状态码 401/403/普通错误误触发去图重发。
  * @param {object} result 首次调用结果。
  * @returns {boolean} 是否应降级纯文本重试一次。
@@ -133,8 +133,8 @@ function isUnsupportedImageError(result) {
     result.failure?.code,
     result.failure?.message,
   ].filter(v => typeof v === 'string').join(' ').toLowerCase()
-  if (/(?:image|vision|multimodal|modality|input_image|image_url)/i.test(haystack)
-    && /(?:unsupported|not support|invalid|cannot|does not accept|disallowed|400|bad_request)/i.test(haystack)) {
+  if (/(?:image|vision|multimodal|modality|input_image|image_url|attachment)/i.test(haystack)
+    && /(?:unsupported|not support|invalid|cannot|does not accept|disallowed|400|bad_request|corrupt)/i.test(haystack)) {
     return true
   }
   return false
@@ -220,7 +220,7 @@ async function requestWithRetry(ctx, request) {
   const enforce = observed && request.routeContract !== 'allow-unverified'
   if (imageCount > 0 && !enforce && !request.signal?.aborted && isUnsupportedImageError(raw)) {
     request.settleBeforeRetry(raw)
-    const fallbackNote = `\n\n[Note: ${imageCount} image(s) from the conversation were omitted because this advisor model does not accept image inputs.]`
+    const fallbackNote = `\n\n[Note: ${imageCount} image(s) from the conversation were omitted because the advisor route rejected them.]`
     const target = Object.freeze({
       ...request,
       images: Object.freeze([]),

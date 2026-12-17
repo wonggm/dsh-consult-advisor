@@ -151,7 +151,7 @@ A feasible multi-batch plan always requires one whole-plan confirmation, even wh
 - **No self-consultation**: automatically skipped when the main and advisor models are exactly the same.
 - **Connectivity test**: the settings "Test response" button and `/advisor test` share a real route probe.
 - **Reads the host model catalog**: `/advisor models` lists the providers and models this host currently supports (read engine-side through `ctx.llm` — the same data the desktop picker uses).
-- **Cross-vendor multimodal fallback**: if the advisor model does not support images, the payload is downgraded to text and retried once.
+- **Cross-vendor multimodal fallback**: if the advisor route rejects images as unsupported or corrupt, the payload is downgraded to text and retried once.
 - **Lightweight runtime stats**: the settings "Runtime stats" card and `/advisor status` show call counts, success/failure, average latency and cumulative tokens (metadata only, no message text).
 - **Decision log**: every call's metadata is written to `$DSH_HOME/consult-advisor/decisions.jsonl` — timestamp, session, channel, **the writing plugin's version** (older records group as `unknown`), outcome, latency, tokens and the first 12 hex digits of the advice's SHA-256. **Neither the advice text nor any conversation content is written**; the file rotates by size and keeps 3 files by default, and the log can be switched off in the settings.
 - **Adoption inference**: what the main model does after delivery decides whether the advice counted — a mutating action records `write`, a follow-up/rewrite after a turn-end review records `rewrite`, and a turn that ends without either records `none`.

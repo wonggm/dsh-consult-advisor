@@ -242,6 +242,18 @@ for (const channel of channels) {
     assert.ok(cards[1].detail.includes(sent[1].messages[0].content[0].text))
     assert.equal((await run(channel, { ...opts, decline: 2 })).sent.length, 1)
   })
+  test(`B1 ${channel}: 无状态码的 ATTACHMENT_CORRUPT 也去图重发一次`, async () => {
+    const opts = { image: image(), failure: { code: 'ATTACHMENT_CORRUPT', message: 'attachment could not be decoded' } }
+    const { cards, sent, records } = await run(channel, opts)
+    assert.equal(sent.length, 2, '图片附件被上游拒绝后应以纯文本重发一次')
+    assert.equal(sent[0].messages[0].content.length, 2)
+    assert.equal(sent[1].messages[0].content.length, 1, '重试不得携带被拒绝的图片')
+    assert.equal(cards.length, 2)
+    assert.match(cards[1].question, /去图/)
+    assert.equal(records[0].outcome, 'partial', '省略图片后的建议必须标为不完整')
+    assert.ok(records[0].partialReasons?.includes('images_missing'))
+    assert.equal((await run(channel, { ...opts, decline: 2 })).sent.length, 1, '用户拒绝去图重发时不得再发')
+  })
   test(`B1 ${channel}: 确认中变更路由或仅替换图片尾部均作废`, async () => {
     const pic = image()
     const changed = await run(channel, { image: pic, onAsk: () => { pic.data = 'A'.repeat(39) + 'B' } })
