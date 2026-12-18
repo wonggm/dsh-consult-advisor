@@ -1,7 +1,7 @@
 // GENERATED FILE — DO NOT EDIT DIRECTLY.
 // Edit modules in client-src/ and run `npm run build:client`.
 //
-// consult-advisor 的浏览器半边：设置页「顾问」小节 + 对话框底部「顾问」胶囊与悬浮控制面板。
+// consult-advisor 的浏览器半边：设置页「顾问」小节 + 输入框模型菜单里的「顾问」入口。
 // 零外部打包依赖，手写 lazy-CJS bundle（window.__ModuleLoader__.load），只 require('react')。
 window.__ModuleLoader__.load({
   id: 'dsh-consult-advisor',
@@ -25,6 +25,9 @@ window.__ModuleLoader__.load({
         modeRegular: '定期审阅',
         modeHardCases: '仅在卡住或重要决策时',
         advisorNone: '无',
+        advisorSelectTitle: '选择顾问',
+        advisorModelParams: '顾问模型参数',
+        advisorClearSearch: '清空搜索',
         selectHint: '建议选更强的模型',
         advancedSettings: '高级设置',
         enabled: '启用顾问',
@@ -252,6 +255,9 @@ window.__ModuleLoader__.load({
         modeRegular: 'Regular reviews',
         modeHardCases: 'Only when stuck or at key decisions',
         advisorNone: 'None',
+        advisorSelectTitle: 'Select advisor',
+        advisorModelParams: 'Advisor model parameters',
+        advisorClearSearch: 'Clear search',
         selectHint: 'Pick a stronger model',
         advancedSettings: 'Advanced settings',
         enabled: 'Enable advisor',
@@ -610,7 +616,7 @@ window.__ModuleLoader__.load({
 
       // ---- MiniMax Code-style Advisor settings (neutral semantic tokens, Beta badge, compact rows) ----
       '.ca-mcode-card{display:flex;flex-direction:column;margin:0 0 8px;padding:2px 0;color:var(--dsw-alias-label-primary,inherit)}',
-      '.ca-mcode-row{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:11px 2px}',
+      '.ca-mcode-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:11px 2px}',
       '.ca-mcode-copy{min-width:0;flex:1 1 auto}',
       '.ca-mcode-title-line,.ca-mcode-label-line{display:flex;align-items:center;gap:6px}',
       '.ca-mcode-title{font-size:14px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary,inherit)}',
@@ -621,7 +627,7 @@ window.__ModuleLoader__.load({
       '.ca-mcode-hint{margin-top:3px;max-width:560px;color:var(--dsw-alias-label-tertiary,#8a8a8a);font-size:12px;line-height:18px}',
       '.ca-mcode-info{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border:1px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));border-radius:50%;color:var(--dsw-alias-label-tertiary,#8a8a8a);font:600 10px/1 var(--dsw-font-sans,sans-serif);cursor:help}',
       '.ca-mcode-info:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff));outline-offset:2px}',
-      '.ca-mcode-select{box-sizing:border-box;width:168px;flex:0 0 auto;height:32px;padding:0 24px 0 9px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.24));border-radius:var(--dsw-radius-sm,6px);outline:none;background:var(--dsw-alias-bg-layer-2,transparent);color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12px;line-height:18px;text-overflow:ellipsis;cursor:pointer}',
+      '.ca-mcode-select{box-sizing:border-box;width:208px;flex:0 0 auto;height:32px;padding:0 24px 0 9px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.24));border-radius:var(--dsw-radius-sm,6px);outline:none;background:var(--dsw-alias-bg-layer-2,transparent);color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12px;line-height:18px;text-overflow:ellipsis;cursor:pointer}',
       '.ca-mcode-select:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff))}',
       '.ca-mcode-select:disabled{opacity:.5;cursor:default}',
       '.ca-mcode-steps{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}',
@@ -637,45 +643,65 @@ window.__ModuleLoader__.load({
       '.ca-mcode-advanced-summary:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff));outline-offset:-2px;border-radius:4px}',
       '.ca-mcode-advanced-body{display:flex;flex-direction:column;gap:14px;padding:0 0 6px}',
 
-      // ---- Advisor inside DSH's composer model menu (MiniMax Code menu geometry) ----
-      '.ca-mmRow{box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;min-width:100%;height:34px;margin:0;padding:0 8px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px;line-height:20px;font-weight:400;text-align:left;cursor:pointer}',
-      '.ca-mmRow:hover:not(:disabled),.ca-mmRow:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}',
-      '.ca-mmRow:disabled{color:var(--dsw-alias-label-dimmed,#aaa);cursor:default}',
-      '.ca-mmRow[data-state="off"] .ca-mmRowDetail{color:var(--dsw-alias-label-caption,#9ca3af)}',
-      '.ca-mmRow[data-state="warn"] .ca-mmRowDetail{color:var(--dsw-alias-state-warn-label,#d97706)}',
-      '.ca-mmIcon{flex:0 0 auto;color:var(--dsw-alias-label-secondary,#666)}',
+      // ---- Advisor inside DSH's composer model menu (MiniMax Code icon, menu and effort view) ----
+      '.ca-mmRow{box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;min-width:100%;height:34px;margin:0;padding:0 8px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:transparent;color:var(--dsw-alias-label-primary,#0f1115);font:inherit;font-size:13px;line-height:20px;font-weight:400;text-align:left;cursor:pointer}',
+      '.ca-mmRow:hover:not(:disabled),.ca-mmRow:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(38,49,72,.06))}',
+      '.ca-mmRow:disabled{color:var(--dsw-alias-label-dimmed,#adb2b8);cursor:default}',
+      '.ca-mmIcon{display:block;flex:0 0 auto;color:var(--dsw-alias-label-primary,#0f1115)}',
+      '.ca-mmRow[data-state="off"] .ca-mmIcon{color:var(--dsw-alias-label-secondary,#61666b)}',
+      '.ca-mmRow[data-state="warn"] .ca-mmIcon{color:var(--dsw-alias-state-warn-label,#b45309)}',
       '.ca-mmRow:disabled .ca-mmIcon{color:inherit}',
       '.ca-mmRowLabel{flex:0 0 auto;white-space:nowrap}',
-      '.ca-mmRowDetail{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:var(--dsw-alias-label-tertiary,#8a8a8a)}',
-      '.ca-mmRowChevron{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary,#8a8a8a)}',
-      '.ca-mmPane{display:flex;flex-direction:column;gap:2px;width:100%;min-width:0;color:var(--dsw-alias-label-primary,inherit);font-size:13px;line-height:20px}',
-      '.ca-mmPaneHead{display:flex;flex-direction:column;gap:1px;padding:4px 8px 5px}',
-      '.ca-mmPaneTitle{font-size:12px;line-height:17px;font-weight:500;color:var(--dsw-alias-label-secondary,#666)}',
-      '.ca-mmPaneHint{font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#999)}',
-      '.ca-mmSearch{box-sizing:border-box;width:calc(100% - 8px);margin:0 4px 4px;height:26px;padding:0 7px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.06));color:inherit;font:inherit;font-size:12px;line-height:18px}',
-      '.ca-mmSearch::placeholder{color:var(--dsw-alias-label-caption,#aaa)}',
-      '.ca-mmSearch:focus-visible{box-shadow:0 0 0 1px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff))}',
-      '.ca-mmProviderSelect{box-sizing:border-box;width:calc(100% - 8px);margin:0 4px 3px;height:26px;padding:0 6px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:var(--dsw-alias-bg-module-platform,rgba(127,127,127,.06));color:var(--dsw-alias-label-secondary,#666);font:inherit;font-size:11px;line-height:16px;cursor:pointer}',
-      '.ca-mmProviderSelect:focus-visible{box-shadow:0 0 0 1px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#4c78ff))}',
-      '.ca-mmList{display:flex;flex-direction:column;gap:0;min-width:0}',
-      '.ca-mmGroup{display:flex;flex-direction:column;min-width:0}',
-      '.ca-mmGroupLabel{padding:6px 8px 2px;color:var(--dsw-alias-label-tertiary,#8a8a8a);font-size:11px;line-height:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.ca-mmOption{box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;min-height:30px;padding:4px 8px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:transparent;color:inherit;font:inherit;font-weight:400;text-align:left;cursor:pointer}',
-      '.ca-mmOption:hover:not(:disabled),.ca-mmOption:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}',
+      '.ca-mmRowDetail{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:var(--dsw-alias-label-tertiary,#81858c)}',
+      '.ca-mmRow[data-state="off"] .ca-mmRowDetail{color:var(--dsw-alias-label-caption,#adb2b8)}',
+      '.ca-mmRow[data-state="warn"] .ca-mmRowDetail{color:var(--dsw-alias-state-warn-label,#b45309)}',
+      '.ca-mmRowChevron{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary,#81858c)}',
+      '.ca-mmPane{box-sizing:border-box;display:flex;flex-direction:column;width:100%;min-width:0;height:348px;height:min(348px,calc(100dvh - 104px));max-height:100%;overflow:hidden;color:var(--dsw-alias-label-primary,#0f1115);font-size:13px;line-height:19px;-webkit-font-smoothing:antialiased}',
+      '.ca-mmHeader{display:flex;flex:0 0 auto;flex-direction:column;gap:1px;padding:7px 8px 8px}',
+      '.ca-mmTitle{font-size:13px;line-height:19px;font-weight:500;color:var(--dsw-alias-label-primary,#0f1115)}',
+      '.ca-mmHint{font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary,#81858c)}',
+      '.ca-mmSearchRow{position:relative;flex:0 0 auto;margin:0 4px 5px}',
+      '.ca-mmSearch{box-sizing:border-box;display:block;width:100%;height:28px;margin:0;padding:0 28px 0 8px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:var(--dsw-alias-bg-module-platform,#f5f6f7);color:var(--dsw-alias-label-primary,#0f1115);font:inherit;font-size:12px;line-height:18px}',
+      '.ca-mmSearch::placeholder{color:var(--dsw-alias-label-tertiary,#81858c);opacity:1}',
+      '.ca-mmSearch:focus-visible{box-shadow:inset 0 0 0 1px var(--dsw-alias-state-business-primary,#4176e6)}',
+      '.ca-mmSearch:disabled{opacity:.6}',
+      '.ca-mmSearchClear{position:absolute;top:50%;right:4px;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-tertiary,#81858c);cursor:pointer}',
+      '.ca-mmSearchClear:hover,.ca-mmSearchClear:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(38,49,72,.06));color:var(--dsw-alias-label-primary,#0f1115);outline:none}',
+      '.ca-mmList{position:relative;display:flex;flex:1 1 auto;flex-direction:column;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;padding:0 0 4px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2,rgba(127,127,127,.35)) transparent}',
+      '.ca-mmList::-webkit-scrollbar{width:4px}',
+      '.ca-mmList::-webkit-scrollbar-track{background:transparent}',
+      '.ca-mmList::-webkit-scrollbar-thumb{border-radius:4px;background:var(--dsw-alias-scrollbar-bg-l2,rgba(127,127,127,.35))}',
+      '.ca-mmDivider{flex:0 0 auto;height:.5px;min-height:.5px;margin:4px 8px;background:var(--dsw-alias-border-l2,rgba(127,127,127,.16))}',
+      '.ca-mmGroup{display:flex;flex:0 0 auto;flex-direction:column;min-width:0}',
+      '.ca-mmGroupLabel{padding:7px 8px 3px;color:var(--dsw-alias-label-tertiary,#81858c);font-size:11px;line-height:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.ca-mmOption{box-sizing:border-box;display:flex;flex:0 0 auto;align-items:center;gap:7px;width:100%;min-height:30px;margin:0;padding:5px 8px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:transparent;color:var(--dsw-alias-label-primary,#0f1115);font:inherit;font-size:13px;line-height:19px;font-weight:400;text-align:left;cursor:pointer}',
+      '.ca-mmOption:hover:not(:disabled),.ca-mmOption:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(38,49,72,.06))}',
+      '.ca-mmOption[data-selected="true"]{background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4176e6) 9%,transparent);font-weight:500}',
+      '.ca-mmOption[data-selected="true"]:hover:not(:disabled),.ca-mmOption[data-selected="true"]:focus-visible{background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4176e6) 13%,transparent)}',
       '.ca-mmOption:disabled{opacity:.5;cursor:default}',
-      '.ca-mmNone{border-bottom:.5px solid var(--dsw-alias-border-l1,rgba(127,127,127,.14));border-radius:var(--dsw-radius-md,8px) var(--dsw-radius-md,8px) 0 0}',
+      '.ca-mmCheck{display:inline-flex;flex:0 0 14px;width:14px;height:14px;align-items:center;justify-content:center;color:var(--dsw-alias-state-business-primary,#4176e6)}',
       '.ca-mmOptionCopy{display:flex;flex:1 1 auto;min-width:0;flex-direction:column}',
-      '.ca-mmOptionName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px}',
-      '.ca-mmCheck{display:grid;flex:0 0 14px;place-items:center;color:var(--dsw-alias-label-primary,inherit)}',
-      '.ca-mmState{padding:7px 8px;color:var(--dsw-alias-label-tertiary,#999);font-size:12px;line-height:18px}',
-      '.ca-mmEffort{display:flex;flex-direction:column;margin-top:3px;padding-top:2px;border-top:.5px solid var(--dsw-alias-border-l1,rgba(127,127,127,.14))}',
-      '.ca-mmEfforts{display:flex;flex-wrap:wrap;gap:3px;padding:2px 5px 5px}',
-      '.ca-mmEffortOption{display:inline-flex;align-items:center;gap:3px;min-height:26px;padding:2px 7px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:transparent;color:var(--dsw-alias-label-secondary,#666);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
-      '.ca-mmEffortOption:hover:not(:disabled),.ca-mmEffortOption:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}',
-      '.ca-mmEffortOption[aria-checked="true"]{color:var(--dsw-alias-label-primary,inherit)}',
-      '.ca-mmEffortOption .ca-mmCheck{flex-basis:12px}',
-      '.ca-mmEffortOption:disabled{opacity:.5;cursor:default}',
-      '.ca-mmCurrent{padding:5px 8px 3px;border-top:.5px solid var(--dsw-alias-border-l1,rgba(127,127,127,.14));color:var(--dsw-alias-label-tertiary,#8a8a8a);font-size:11px;line-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.ca-mmOptionName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.ca-mmOptionChevron{display:inline-flex;flex:0 0 auto;align-items:center;color:var(--dsw-alias-label-tertiary,#81858c)}',
+      '.ca-mmState{padding:8px;color:var(--dsw-alias-label-tertiary,#81858c);font-size:12px;line-height:18px}',
+      '.ca-mmFooter{box-sizing:border-box;display:flex;flex:0 0 auto;align-items:center;gap:5px;width:100%;height:36px;margin:0;padding:0 8px;border:0;border-top:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.16));border-radius:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary,#0f1115);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}',
+      '.ca-mmFooter:hover:not(:disabled),.ca-mmFooter:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(38,49,72,.06))}',
+      '.ca-mmFooter:disabled{opacity:.55;cursor:default}',
+      '.ca-mmFooterLabel{flex:0 0 auto;color:var(--dsw-alias-label-secondary,#61666b)}',
+      '.ca-mmFooterValue{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-weight:500;color:var(--dsw-alias-label-primary,#0f1115)}',
+      '.ca-mmFooterChevron{display:inline-flex;flex:0 0 auto;align-items:center;color:var(--dsw-alias-label-tertiary,#81858c)}',
+      '.ca-mmParams{height:auto;max-height:100%}',
+      '.ca-mmParamsHead{display:flex;flex:0 0 auto;align-items:center;gap:3px;padding:7px 4px 8px;border-bottom:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.16))}',
+      '.ca-mmBack{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:transparent;color:var(--dsw-alias-label-secondary,#61666b);cursor:pointer}',
+      '.ca-mmBack:hover,.ca-mmBack:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(38,49,72,.06));color:var(--dsw-alias-label-primary,#0f1115)}',
+      '.ca-mmParamsTitle{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:19px;font-weight:500;color:var(--dsw-alias-label-primary,#0f1115)}',
+      '.ca-mmParamsBody{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow-y:auto;padding:6px 0 4px}',
+      '.ca-mmParamsLabel{padding:5px 8px 4px;color:var(--dsw-alias-label-secondary,#61666b);font-size:12px;line-height:16px;font-weight:500}',
+      '.ca-mmParamOption{box-sizing:border-box;display:flex;flex:0 0 auto;align-items:center;gap:7px;width:100%;min-height:32px;margin:0;padding:6px 8px;border:0;border-radius:var(--dsw-radius-md,8px);outline:none;background:transparent;color:var(--dsw-alias-label-primary,#0f1115);font:inherit;font-size:13px;line-height:19px;font-weight:400;text-align:left;cursor:pointer}',
+      '.ca-mmParamOption:hover:not(:disabled),.ca-mmParamOption:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(38,49,72,.06))}',
+      '.ca-mmParamOption[aria-checked="true"]{background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4176e6) 9%,transparent);font-weight:500}',
+      '.ca-mmParamOption:disabled{opacity:.5;cursor:default}',
+      'html[data-consult-advisor-active="true"] button[aria-haspopup="menu"]:has(> span[class*="triggerLabel"] > span[data-provider-id])::before{content:"";display:block;flex:0 0 auto;width:18px;height:18px;background-color:var(--dsw-alias-label-primary,#0f1115);-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%3E%3Cpath%20fill%3D%22%23000%22%20d%3D%22M10.0005%2011.9408C10.3316%2011.941%2010.6001%2012.2092%2010.6001%2012.5404V17.5404C10.6001%2017.8716%2010.3316%2018.1398%2010.0005%2018.14C9.66912%2018.14%209.40088%2017.8718%209.40088%2017.5404V12.5404C9.40088%2012.209%209.66912%2011.9408%2010.0005%2011.9408ZM10.0005%201.84998C13.5795%201.85012%2016.7455%204.17104%2017.8218%207.58435C18.8979%2010.9978%2017.6354%2014.7151%2014.7036%2016.7679C14.4323%2016.9575%2014.0586%2016.8916%2013.8687%2016.6205C13.6789%2016.3492%2013.7442%2015.9747%2014.0151%2015.7845C16.518%2014.032%2017.596%2010.8587%2016.6772%207.9447C15.7584%205.03103%2013.0556%203.04933%2010.0005%203.04919C6.94543%203.0494%204.2426%205.03111%203.32373%207.9447C2.40508%2010.8585%203.48234%2014.032%205.98486%2015.7845C6.25626%2015.9746%206.32226%2016.3491%206.13232%2016.6205C5.94221%2016.8917%205.56775%2016.958%205.29639%2016.7679C2.3648%2014.715%201.10306%2010.9977%202.1792%207.58435C3.25542%204.17101%206.42154%201.85018%2010.0005%201.84998ZM6.60596%206.65564C8.48037%204.78155%2011.5196%204.78161%2013.394%206.65564C15.2685%208.53006%2015.2683%2011.5692%2013.394%2013.4437C13.1597%2013.678%2012.7797%2013.678%2012.5454%2013.4437C12.3116%2013.2094%2012.3113%2012.8292%2012.5454%2012.5951C13.951%2011.1892%2013.9512%208.91006%2012.5454%207.50427C11.1396%206.09887%208.86037%206.09881%207.45459%207.50427C6.04883%208.91003%206.04909%2011.1892%207.45459%2012.5951C7.68877%2012.8293%207.68849%2013.2094%207.45459%2013.4437C7.22028%2013.678%206.84027%2013.678%206.60596%2013.4437C4.73183%2011.5692%204.73157%208.53003%206.60596%206.65564ZM10.0005%209.14978C10.4972%209.14999%2010.8996%209.55249%2010.8999%2010.0492C10.8999%2010.5461%2010.4974%2010.9494%2010.0005%2010.9496C9.50343%2010.9496%209.1001%2010.5463%209.1001%2010.0492C9.10036%209.55236%209.50359%209.14978%2010.0005%209.14978Z%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%3E%3Cpath%20fill%3D%22%23000%22%20d%3D%22M10.0005%2011.9408C10.3316%2011.941%2010.6001%2012.2092%2010.6001%2012.5404V17.5404C10.6001%2017.8716%2010.3316%2018.1398%2010.0005%2018.14C9.66912%2018.14%209.40088%2017.8718%209.40088%2017.5404V12.5404C9.40088%2012.209%209.66912%2011.9408%2010.0005%2011.9408ZM10.0005%201.84998C13.5795%201.85012%2016.7455%204.17104%2017.8218%207.58435C18.8979%2010.9978%2017.6354%2014.7151%2014.7036%2016.7679C14.4323%2016.9575%2014.0586%2016.8916%2013.8687%2016.6205C13.6789%2016.3492%2013.7442%2015.9747%2014.0151%2015.7845C16.518%2014.032%2017.596%2010.8587%2016.6772%207.9447C15.7584%205.03103%2013.0556%203.04933%2010.0005%203.04919C6.94543%203.0494%204.2426%205.03111%203.32373%207.9447C2.40508%2010.8585%203.48234%2014.032%205.98486%2015.7845C6.25626%2015.9746%206.32226%2016.3491%206.13232%2016.6205C5.94221%2016.8917%205.56775%2016.958%205.29639%2016.7679C2.3648%2014.715%201.10306%2010.9977%202.1792%207.58435C3.25542%204.17101%206.42154%201.85018%2010.0005%201.84998ZM6.60596%206.65564C8.48037%204.78155%2011.5196%204.78161%2013.394%206.65564C15.2685%208.53006%2015.2683%2011.5692%2013.394%2013.4437C13.1597%2013.678%2012.7797%2013.678%2012.5454%2013.4437C12.3116%2013.2094%2012.3113%2012.8292%2012.5454%2012.5951C13.951%2011.1892%2013.9512%208.91006%2012.5454%207.50427C11.1396%206.09887%208.86037%206.09881%207.45459%207.50427C6.04883%208.91003%206.04909%2011.1892%207.45459%2012.5951C7.68877%2012.8293%207.68849%2013.2094%207.45459%2013.4437C7.22028%2013.678%206.84027%2013.678%206.60596%2013.4437C4.73183%2011.5692%204.73157%208.53003%206.60596%206.65564ZM10.0005%209.14978C10.4972%209.14999%2010.8996%209.55249%2010.8999%2010.0492C10.8999%2010.5461%2010.4974%2010.9494%2010.0005%2010.9496C9.50343%2010.9496%209.1001%2010.5463%209.1001%2010.0492C9.10036%209.55236%209.50359%209.14978%2010.0005%209.14978Z%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}',
     ].join('')
 
     function ensureCss() {
@@ -2221,37 +2247,45 @@ window.__ModuleLoader__.load({
 
     // ---- client-src/model-menu.js ----
     // Advisor entry inside DSH's composer model menu.
-    // The entry follows MiniMax Code's shipped menu: the root row shows "Advisor" plus
-    // the current choice, and a detail pane contains None, provider-grouped models, and effort.
+    // The glyph is MiniMax Code's advisor icon (viewBox 0 0 20 20).
+    // The pane follows MiniMax Code: Select advisor, None, provider groups, and a separate effort view.
 
     var ADVISOR_MODEL_MENU_KEY = 'consult-advisor'
+    var ADVISOR_MENU_ICON_PATH = 'M10.0005 11.9408C10.3316 11.941 10.6001 12.2092 10.6001 12.5404V17.5404C10.6001 17.8716 10.3316 18.1398 10.0005 18.14C9.66912 18.14 9.40088 17.8718 9.40088 17.5404V12.5404C9.40088 12.209 9.66912 11.9408 10.0005 11.9408ZM10.0005 1.84998C13.5795 1.85012 16.7455 4.17104 17.8218 7.58435C18.8979 10.9978 17.6354 14.7151 14.7036 16.7679C14.4323 16.9575 14.0586 16.8916 13.8687 16.6205C13.6789 16.3492 13.7442 15.9747 14.0151 15.7845C16.518 14.032 17.596 10.8587 16.6772 7.9447C15.7584 5.03103 13.0556 3.04933 10.0005 3.04919C6.94543 3.0494 4.2426 5.03111 3.32373 7.9447C2.40508 10.8585 3.48234 14.032 5.98486 15.7845C6.25626 15.9746 6.32226 16.3491 6.13232 16.6205C5.94221 16.8917 5.56775 16.958 5.29639 16.7679C2.3648 14.715 1.10306 10.9977 2.1792 7.58435C3.25542 4.17101 6.42154 1.85018 10.0005 1.84998ZM6.60596 6.65564C8.48037 4.78155 11.5196 4.78161 13.394 6.65564C15.2685 8.53006 15.2683 11.5692 13.394 13.4437C13.1597 13.678 12.7797 13.678 12.5454 13.4437C12.3116 13.2094 12.3113 12.8292 12.5454 12.5951C13.951 11.1892 13.9512 8.91006 12.5454 7.50427C11.1396 6.09887 8.86037 6.09881 7.45459 7.50427C6.04883 8.91003 6.04909 11.1892 7.45459 12.5951C7.68877 12.8293 7.68849 13.2094 7.45459 13.4437C7.22028 13.678 6.84027 13.678 6.60596 13.4437C4.73183 11.5692 4.73157 8.53003 6.60596 6.65564ZM10.0005 9.14978C10.4972 9.14999 10.8996 9.55249 10.8999 10.0492C10.8999 10.5461 10.4974 10.9494 10.0005 10.9496C9.50343 10.9496 9.1001 10.5463 9.1001 10.0492C9.10036 9.55236 9.50359 9.14978 10.0005 9.14978Z'
 
     function renderAdvisorMenuIcon(h, size) {
       return h('svg', {
         width: size, height: size, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': 'true',
-        className: 'ca-mmIcon',
-      },
-      h('circle', { cx: 10, cy: 10, r: 7, stroke: 'currentColor', strokeOpacity: '.28', strokeWidth: 2.2 }),
-      h('path', { d: 'M10 3a7 7 0 0 1 7 7', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round' }))
+        focusable: 'false', className: 'ca-mmIcon',
+      }, h('path', { d: ADVISOR_MENU_ICON_PATH, fill: 'currentColor' }))
     }
 
-    function renderAdvisorMenuChevron(h) {
+    function renderAdvisorMenuChevron(h, direction) {
       return h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-        h('path', { d: 'M6 3.5L10.5 8 6 12.5', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+        h('path', {
+          d: direction === 'left' ? 'M9.5 3.5L5 8l4.5 4.5' : 'M6 3.5L10.5 8 6 12.5',
+          stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+        }))
     }
 
     function renderAdvisorCheck(h, checked) {
       return h('span', { className: 'ca-mmCheck', 'aria-hidden': 'true' },
         checked === true
           ? h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none' },
-            h('path', { d: 'M3.2 8.2l3.1 3.1 6.5-6.8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+            h('path', { d: 'M3.2 8.2l3.1 3.1 6.5-6.8', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }))
           : null)
+    }
+
+    function renderAdvisorSearchClear(h) {
+      return h('svg', { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+        h('path', { d: 'M4 4l8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }))
     }
 
     function createAdvisorModelMenu(deps) {
       var h = deps.h
       var useState = deps.useState
       var useEffect = deps.useEffect
+      var useRef = deps.useRef
       var useLang = deps.useLang
       var useForm = deps.useForm
       var useRemoteReady = deps.useRemoteReady
@@ -2260,7 +2294,7 @@ window.__ModuleLoader__.load({
       var valueOf = deps.valueOf
       var mutateOps = deps.mutateOps
 
-      /** Root-menu row, rendered by the host below Model and Effort. */
+      /** Root-menu row, rendered by the host below Model and Effort and the other plugin rows. */
       function AdvisorModelMenuRow(props) {
         var t = useLang()
         var snapshot = useForm()
@@ -2282,16 +2316,16 @@ window.__ModuleLoader__.load({
           disabled: locked || typeof props.openPane !== 'function',
           onClick: function () {
             if (locked || typeof props.openPane !== 'function') return
-            props.openPane({ key: ADVISOR_MODEL_MENU_KEY, title: t.menuPick })
+            props.openPane({ key: ADVISOR_MODEL_MENU_KEY, title: t.advisorSelectTitle })
           },
         },
         renderAdvisorMenuIcon(h, 16),
         h('span', { className: 'ca-mmRowLabel' }, t.capsuleLabel),
         h('span', { className: 'ca-mmRowDetail' }, detail),
-        h('span', { className: 'ca-mmRowChevron' }, renderAdvisorMenuChevron(h)))
+        h('span', { className: 'ca-mmRowChevron' }, renderAdvisorMenuChevron(h, 'right')))
       }
 
-      /** Detail pane: None, provider-grouped models, then effort for the chosen model. */
+      /** Detail pane. */
       function AdvisorModelPane(props) {
         var t = useLang()
         var snapshot = useForm()
@@ -2303,12 +2337,14 @@ window.__ModuleLoader__.load({
         var queryHook = useState('')
         var query = queryHook[0]
         var setQuery = queryHook[1]
-        var providerHook = useState('')
-        var providerChoice = providerHook[0]
-        var setProviderChoice = providerHook[1]
+        var viewHook = useState('list')
+        var view = viewHook[0]
+        var setView = viewHook[1]
         var busyHook = useState(false)
         var busy = busyHook[0]
         var setBusy = busyHook[1]
+        var listRef = useRef(null)
+        var currentRef = useRef(null)
         var form = getForm()
         var route = resolveAdvisorRoute(value)
         var provider = route.provider
@@ -2318,6 +2354,7 @@ window.__ModuleLoader__.load({
         var hasModel = provider !== '' && model !== ''
         var locked = props.locked === true || busy || snapshot === null || snapshot === undefined
           || snapshot.writable === false || snapshot.status === 'loading'
+        var activeView = view === 'params' && enabled && hasModel ? 'params' : 'list'
 
         useEffect(function () {
           if (!remoteReady || catalog.status === 'ready' || catalog.status === 'loading') return
@@ -2330,9 +2367,27 @@ window.__ModuleLoader__.load({
           return function () { live = false }
         }, [remoteReady])
 
+        useEffect(function () {
+          if (activeView !== 'list' || catalog.status !== 'ready') return
+          var target = currentRef.current
+          var list = listRef.current
+          if (target === null || list === null) return
+          try {
+            // Keep the provider heading above the current model visible, so the list
+            // never opens halfway through an earlier heading.
+            var group = typeof target.closest === 'function' ? target.closest('.ca-mmGroup') : null
+            var anchor = group !== null && group !== undefined ? group : target
+            list.scrollTop = Math.max(0, anchor.offsetTop - 3)
+          } catch (_error) {}
+        }, [activeView, catalog.status, query, enabled, provider, model])
+
         var models = flattenCatalog(catalog.groups)
         var labelInfo = hasModel ? findModelLabel(models, provider, model) : { providerName: '', name: '' }
         var effortChoices = effortsFor(models, provider, model, effort, t.effortDefault)
+        var currentEffort = effortChoices[0]
+        for (var e = 0; e < effortChoices.length; e += 1) {
+          if (effortChoices[e].id === effort) { currentEffort = effortChoices[e]; break }
+        }
         var needle = query.trim().toLowerCase()
         var groups = []
         for (var g = 0; g < catalog.groups.length; g += 1) {
@@ -2348,15 +2403,8 @@ window.__ModuleLoader__.load({
           }
           if (entries.length > 0) groups.push({ id: String(group.id), name: typeof group.name === 'string' ? group.name : String(group.id), models: entries })
         }
-        var providerIds = groups.map(function (group) { return group.id })
-        var chosenProvider = needle !== ''
-          ? ''
-          : (providerIds.indexOf(providerChoice) !== -1
-            ? providerChoice
-            : (providerIds.indexOf(provider) !== -1 ? provider : (providerIds[0] || '')))
-        var visibleGroups = needle !== '' ? groups : groups.filter(function (group) { return group.id === chosenProvider })
 
-        var run = function (ops, closeAfter) {
+        var run = function (ops, options) {
           if (locked) return
           setBusy(true)
           mutateOps(form, ops).then(function (ok) {
@@ -2365,12 +2413,13 @@ window.__ModuleLoader__.load({
               if (typeof props.reportFailure === 'function') props.reportFailure(t.failed)
               return
             }
-            if (closeAfter === true && typeof props.dismiss === 'function') props.dismiss()
+            if (options && options.close === true && typeof props.dismiss === 'function') props.dismiss()
+            if (options && options.openParameters === true) setView('params')
           })
         }
 
         var chooseNone = function () {
-          run([{ op: 'set', path: ['enabled'], value: false }], true)
+          run([{ op: 'set', path: ['enabled'], value: false }], { close: true })
         }
 
         var chooseModel = function (entry) {
@@ -2384,84 +2433,114 @@ window.__ModuleLoader__.load({
             var supported = entry.reasoning.efforts.some(function (level) { return level && level.id === effort })
             if (!supported) ops.push({ op: 'set', path: ['reasoningEffort'], value: '' })
           }
-          run(ops, false)
+          run(ops)
         }
 
         var chooseEffort = function (nextEffort) {
           var ops = [{ op: 'set', path: ['reasoningEffort'], value: nextEffort }]
           if (!enabled && hasModel) ops.push({ op: 'set', path: ['enabled'], value: true })
-          run(ops, false)
+          run(ops)
         }
 
-        var selectedExists = false
-        for (var s = 0; s < models.length; s += 1) {
-          if (models[s].provider === provider && models[s].id === model) { selectedExists = true; break }
+        if (activeView === 'params') {
+          return h('div', { className: 'ca-mmPane ca-mmParams', 'data-advisor-pane': 'true', 'data-advisor-parameters': 'true', 'data-busy': busy ? 'true' : 'false' },
+            h('div', { className: 'ca-mmParamsHead' },
+              h('button', {
+                type: 'button', className: 'ca-mmBack', 'data-advisor-params-back': 'true',
+                'aria-label': t.advisorModelParams, title: t.menuBack,
+                onClick: function () { setView('list') },
+              }, renderAdvisorMenuChevron(h, 'left')),
+              h('span', { className: 'ca-mmParamsTitle', title: labelInfo.name }, labelInfo.name)),
+            h('div', { className: 'ca-mmParamsBody', role: 'group', 'aria-label': t.effort },
+              h('div', { className: 'ca-mmParamsLabel' }, t.effort),
+              effortChoices.map(function (choice) {
+                var isCurrent = choice.id === effort
+                return h('button', {
+                  key: 'effort-' + choice.id, type: 'button', role: 'menuitemradio',
+                  'aria-checked': isCurrent, 'data-selected': isCurrent ? 'true' : 'false',
+                  className: 'ca-mmParamOption',
+                  'data-advisor-effort-option': choice.id === '' ? 'default' : choice.id,
+                  disabled: locked, autoFocus: isCurrent, onClick: function () { chooseEffort(choice.id) },
+                }, renderAdvisorCheck(h, isCurrent), h('span', { className: 'ca-mmOptionName' }, choice.name))
+              })))
         }
 
-        return h('div', { className: 'ca-mmPane', 'data-advisor-pane': 'true', 'data-busy': busy ? 'true' : 'false' },
-          h('div', { className: 'ca-mmPaneHead' },
-            h('span', { className: 'ca-mmPaneTitle' }, t.menuPick),
-            h('span', { className: 'ca-mmPaneHint' }, t.selectHint)),
-          catalog.status === 'ready' && catalog.groups.length > 4
-            ? h('input', {
-              type: 'text', className: 'ca-mmSearch', value: query, placeholder: t.searchPlaceholder,
-              'aria-label': t.menuPick, disabled: busy,
-              onChange: function (event) { setQuery(event.target.value) },
-            })
+        var showSearch = catalog.status === 'ready' && models.length > 4
+        var showEffort = enabled && hasModel && effortChoices.length > 1
+        return h('div', { className: 'ca-mmPane', 'data-advisor-pane': 'true', 'data-view': 'list', 'data-busy': busy ? 'true' : 'false' },
+          h('div', { className: 'ca-mmHeader' },
+            h('div', { className: 'ca-mmTitle' }, t.advisorSelectTitle),
+            h('div', { className: 'ca-mmHint' }, t.selectHint)),
+          showSearch
+            ? h('div', { className: 'ca-mmSearchRow' },
+              h('input', {
+                type: 'text', className: 'ca-mmSearch', value: query, placeholder: t.searchPlaceholder,
+                'aria-label': t.searchPlaceholder, disabled: busy, spellCheck: false, autoComplete: 'off',
+                onChange: function (event) { setQuery(event.target.value) },
+              }),
+              query !== ''
+                ? h('button', {
+                  type: 'button', className: 'ca-mmSearchClear', 'aria-label': t.advisorClearSearch,
+                  onClick: function () { setQuery('') },
+                }, renderAdvisorSearchClear(h))
+                : null)
             : null,
-          catalog.status === 'ready' && needle === '' && groups.length > 1
-            ? h('select', {
-              className: 'ca-mmProviderSelect', 'aria-label': t.menuPick, 'data-advisor-provider': chosenProvider,
-              value: chosenProvider, disabled: busy,
-              onChange: function (event) { setProviderChoice(event.target.value) },
-            }, groups.map(function (group) {
-              return h('option', { key: group.id, value: group.id }, group.name + ' · ' + group.models.length)
-            }))
-            : null,
-          h('div', { className: 'ca-mmList', role: 'group', 'aria-label': t.menuPick },
+          h('div', { className: 'ca-mmList', role: 'group', 'aria-label': t.advisorSelectTitle, ref: listRef },
             h('button', {
               type: 'button', role: 'menuitemradio', 'aria-checked': !enabled,
+              'data-selected': !enabled ? 'true' : 'false',
               className: 'ca-mmOption ca-mmNone', 'data-advisor-none': 'true',
-              disabled: locked, onClick: chooseNone, autoFocus: !enabled,
+              disabled: locked, autoFocus: !enabled, onClick: chooseNone,
             },
-            h('span', { className: 'ca-mmOptionCopy' }, h('span', { className: 'ca-mmOptionName' }, t.advisorNone)),
-            renderAdvisorCheck(h, !enabled)),
-            catalog.status !== 'ready' && catalog.status !== 'error' && models.length === 0 ? h('div', { className: 'ca-mmState' }, t.loading) : null,
+            renderAdvisorCheck(h, !enabled),
+            h('span', { className: 'ca-mmOptionCopy' }, h('span', { className: 'ca-mmOptionName' }, t.advisorNone))),
+            h('div', { className: 'ca-mmDivider', 'aria-hidden': 'true' }),
+            catalog.status !== 'ready' && catalog.status !== 'error' && models.length === 0
+              ? h('div', { className: 'ca-mmState' }, t.loading)
+              : null,
             catalog.status === 'error' && models.length === 0
               ? h('div', { className: 'ca-mmState' }, catalog.error === 'no_remote' ? t.menuNotReady : t.menuFailed)
               : null,
-            catalog.status === 'ready' && groups.length === 0 ? h('div', { className: 'ca-mmState' }, query.trim() === '' ? t.menuEmpty : t.searchEmpty) : null,
-            visibleGroups.map(function (group) {
+            catalog.status === 'ready' && groups.length === 0
+              ? h('div', { className: 'ca-mmState' }, query.trim() === '' ? t.menuEmpty : t.searchEmpty)
+              : null,
+            groups.map(function (group) {
               return h('div', { key: group.id, className: 'ca-mmGroup', role: 'group', 'aria-label': group.name },
                 h('div', { className: 'ca-mmGroupLabel' }, group.name),
                 group.models.map(function (entry) {
-                  var selected = enabled && entry.id === model && group.id === provider
+                  var isSelected = enabled && entry.id === model && group.id === provider
+                  var isCurrent = entry.id === model && group.id === provider
                   var item = { provider: group.id, id: entry.id, reasoning: entry.reasoning, providerName: group.name, name: typeof entry.name === 'string' ? entry.name : entry.id }
+                  var entryEfforts = entry.reasoning !== null && typeof entry.reasoning === 'object' && Array.isArray(entry.reasoning.efforts)
+                  var canAdjust = isSelected && entryEfforts && entry.reasoning.efforts.length > 0
                   return h('button', {
                     key: group.id + '/' + entry.id, type: 'button', role: 'menuitemradio',
-                    'aria-checked': selected, className: 'ca-mmOption',
+                    'aria-checked': isSelected, 'data-selected': isSelected ? 'true' : 'false',
+                    ref: isCurrent ? currentRef : undefined,
+                    className: 'ca-mmOption ca-mmModelOption',
                     'data-advisor-option': group.id + '/' + entry.id,
-                    disabled: locked, onClick: function () { chooseModel(item) }, autoFocus: selected,
+                    disabled: locked,
+                    autoFocus: isSelected,
+                    onClick: function () {
+                      if (isSelected && canAdjust) { setView('params'); return }
+                      chooseModel(item)
+                    },
                   },
+                  renderAdvisorCheck(h, isSelected),
                   h('span', { className: 'ca-mmOptionCopy' }, h('span', { className: 'ca-mmOptionName' }, item.name)),
-                  renderAdvisorCheck(h, selected))
+                  canAdjust ? h('span', { className: 'ca-mmOptionChevron' }, renderAdvisorMenuChevron(h, 'right')) : null)
                 }))
             })),
-          enabled && hasModel && effortChoices.length > 1
-            ? h('div', { className: 'ca-mmEffort', 'data-advisor-effort': 'true' },
-              h('div', { className: 'ca-mmGroupLabel' }, t.effort + (labelInfo.name !== '' ? ' · ' + labelInfo.name : '')),
-              h('div', { className: 'ca-mmEfforts', role: 'group', 'aria-label': t.effort },
-                effortChoices.map(function (choice) {
-                  return h('button', {
-                    key: 'effort-' + choice.id, type: 'button', role: 'menuitemradio',
-                    'aria-checked': choice.id === effort, className: 'ca-mmEffortOption',
-                    'data-advisor-effort-option': choice.id === '' ? 'default' : choice.id,
-                    disabled: locked, onClick: function () { chooseEffort(choice.id) },
-                  }, renderAdvisorCheck(h, choice.id === effort), h('span', null, choice.name))
-                })))
-            : null,
-          enabled && hasModel && selectedExists ? h('div', { className: 'ca-mmCurrent' },
-            h('span', null, labelInfo.providerName + ' · ' + labelInfo.name)) : null)
+          showEffort
+            ? h('button', {
+              type: 'button', className: 'ca-mmFooter', 'data-advisor-effort-open': 'true',
+              'aria-label': t.effort + ': ' + currentEffort.name,
+              disabled: locked, onClick: function () { setView('params') },
+            },
+            h('span', { className: 'ca-mmFooterLabel' }, t.effort),
+            h('span', { className: 'ca-mmFooterValue' }, currentEffort.name),
+            h('span', { className: 'ca-mmFooterChevron' }, renderAdvisorMenuChevron(h, 'right')))
+            : null)
       }
 
       return { AdvisorModelMenuRow: AdvisorModelMenuRow, AdvisorModelPane: AdvisorModelPane }
@@ -3229,9 +3308,34 @@ window.__ModuleLoader__.load({
         if (unsubForm !== null) { unsubForm(); unsubForm = null }
         handles.form = next
         if (next !== null && next !== undefined && typeof next.subscribe === 'function') {
-          unsubForm = next.subscribe(function () { notify(formListeners) })
+          unsubForm = next.subscribe(function () {
+            syncAdvisorTriggerMarker()
+            notify(formListeners)
+          })
         }
+        syncAdvisorTriggerMarker()
         notify(formListeners)
+      }
+
+      /**
+       * The host composer button shows an Advisor glyph beside the main model while
+       * an advisor is active, matching MiniMax Code's desktop trigger. The label slot
+       * already belongs to another plugin, so this adds a non-interactive marker for CSS.
+       */
+      function syncAdvisorTriggerMarker() {
+        if (typeof document === 'undefined' || document.documentElement === null || document.documentElement === undefined) return
+        var active = false
+        try {
+          var form = handles.form
+          var snapshot = form !== null && form !== undefined && typeof form.getSnapshot === 'function' ? form.getSnapshot() : null
+          var value = snapshot !== null && snapshot !== undefined && typeof snapshot.value === 'object' && snapshot.value !== null ? snapshot.value : {}
+          var route = resolveAdvisorRoute(value)
+          active = value.enabled === true && route.provider !== '' && route.model !== ''
+        } catch (_error) {
+          active = false
+        }
+        if (active) document.documentElement.setAttribute('data-consult-advisor-active', 'true')
+        else document.documentElement.removeAttribute('data-consult-advisor-active')
       }
 
       function clearModelsWaitTimer() {

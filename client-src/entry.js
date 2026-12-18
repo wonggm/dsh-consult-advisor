@@ -46,9 +46,34 @@ function register(ctx) {
     if (unsubForm !== null) { unsubForm(); unsubForm = null }
     handles.form = next
     if (next !== null && next !== undefined && typeof next.subscribe === 'function') {
-      unsubForm = next.subscribe(function () { notify(formListeners) })
+      unsubForm = next.subscribe(function () {
+        syncAdvisorTriggerMarker()
+        notify(formListeners)
+      })
     }
+    syncAdvisorTriggerMarker()
     notify(formListeners)
+  }
+
+  /**
+   * The host composer button shows an Advisor glyph beside the main model while
+   * an advisor is active, matching MiniMax Code's desktop trigger. The label slot
+   * already belongs to another plugin, so this adds a non-interactive marker for CSS.
+   */
+  function syncAdvisorTriggerMarker() {
+    if (typeof document === 'undefined' || document.documentElement === null || document.documentElement === undefined) return
+    var active = false
+    try {
+      var form = handles.form
+      var snapshot = form !== null && form !== undefined && typeof form.getSnapshot === 'function' ? form.getSnapshot() : null
+      var value = snapshot !== null && snapshot !== undefined && typeof snapshot.value === 'object' && snapshot.value !== null ? snapshot.value : {}
+      var route = resolveAdvisorRoute(value)
+      active = value.enabled === true && route.provider !== '' && route.model !== ''
+    } catch (_error) {
+      active = false
+    }
+    if (active) document.documentElement.setAttribute('data-consult-advisor-active', 'true')
+    else document.documentElement.removeAttribute('data-consult-advisor-active')
   }
 
   function clearModelsWaitTimer() {

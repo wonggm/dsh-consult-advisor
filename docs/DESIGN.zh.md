@@ -22,7 +22,7 @@
    - `src/runtime.js` 新增按 `sessionId` 与全局双维度聚合的纯元数据统计（上限 500 会话防泄漏），`tool.js` 与 `proactive.js` 自动记账；
    - `src/probe.js` 注册只读端点 `GET /plugins/consult-advisor/stats`（同源/CSRF 校验），设置页「本次运行统计」卡片支持按需拉取与刷新，`/advisor status` 同步展示本会话统计。
 6. **前端零依赖模块化拆分（`client-src/` + `scripts/build-client.mjs`）**
-   - 将原 1500 行单文件 `client.js` 拆分为 7 个职责清晰的源码模块（`i18n` / `styles` / `catalog` / `browser` / `settings-section` / `composer-capsule` / `entry`），由零依赖构建脚本确定性生成 `client.js`，并在 `npm run check` 与单测中校验源码与产物逐字节一致。
+  - 将原 1500 行单文件 `client.js` 拆分为职责清晰的源码模块（`i18n` / `styles` / `catalog` / `browser` / `settings-section` / `model-menu` / `review-row` / `entry`），由零依赖构建脚本确定性生成 `client.js`，并在 `npm run check` 与单测中校验源码与产物逐字节一致。
 
 ---
 

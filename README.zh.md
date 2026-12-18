@@ -16,7 +16,7 @@
 | 乱改文件 / 越权操作 | **零执行权**：顾问没有工具、没有读写权，只返回书面建议，最终由主模型核验交付 |
 | 频繁插嘴打断节奏 | **默认安静**：节点把关只在主模型请求时咨询；可选的收尾复核在无必改硬伤时静默放行，仅发现硬伤或证据冲突时介入 |
 | 对话与密钥外泄风险 | **外发默认脱敏**：路径、邮箱、长编号与高置信凭据自动打码或拦截（见 [`src/outbound.js`](src/outbound.js)） |
-| 开关与设备支持 | **免重启切换**：胶囊 / 设置页 / `/advisor` 同步生效；支持 DSH 桌面端与 [DSH Go 手机端](#dsh-go-手机端) |
+| 开关与设备支持 | **免重启切换**：模型菜单 / 设置页 / `/advisor` 同步生效；支持 DSH 桌面端与 [DSH Go 手机端](#dsh-go-手机端) |
 
 **30 秒上手：**
 
@@ -24,7 +24,7 @@
 dsh plugin --profile desktop add dsh-consult-advisor
 ```
 
-> 装完在 **插件** 页启用，然后点输入框底部的 **「顾问」胶囊** 选好第二模型即可开用。
+> 装完在 **插件** 页启用，然后打开输入框的模型菜单，进入 **顾问** 选好第二模型即可开用。
 > 直达：[Discover 插件市场](#方式三discover-插件市场) · [三档协作模式](#三档协作模式) · [三条同步入口](#三条入口同一份活配置) · [显式独立复核](#显式独立复核advisor-audit) · [核心特性](#核心特性) · [DSH Go 手机端](#dsh-go-手机端) · [数据与隐私](#数据与隐私) · [配置参考](#配置参考) · [设计文档](docs/DESIGN.zh.md) · [路线图](docs/ROADMAP.zh.md)
 
 ## 适用场景与快速定位
@@ -37,7 +37,7 @@ dsh plugin --profile desktop add dsh-consult-advisor
 | **只给指定主力模型配顾问** | `scope: selected` + `mainModels` 白名单 | [配置参考](#配置参考) |
 | **命令行快速开关、测活、查宿主模型** | `/advisor`、`on\|off\|status\|test\|models\|reset` | [三条入口，同一份活配置](#三条入口同一份活配置) |
 | **要一次针对下一轮的显式独立复核** | `/advisor audit`（登记 / 撤销 / 查看） | [显式独立复核](#显式独立复核advisor-audit) |
-| **DSH 桌面端与手机端共用** | 桌面胶囊/设置页 + DSH Go 原生卡片与选模面板 | [DSH Go 手机端](#dsh-go-手机端) |
+| **DSH 桌面端与手机端共用** | 桌面模型菜单/设置页 + DSH Go 原生卡片与选模面板 | [DSH Go 手机端](#dsh-go-手机端) |
 | **外发脱敏、凭据拦截与预览确认** | `redactBeforeSend` / `secretPolicy` / `confirmBeforeSend` | [数据与隐私](#数据与隐私) |
 
 > **与 DSH 0.3 内置能力的定位边界**：本插件专注**独立第二模型书面核对**（只读上下文、零工具、不审批或拦截工具动作），与宿主侧的动作审批实验插件（如 `dsh-experimental-auto-review`）和全局执行时间线（`dsh-timeline`）职责正交、互不替代。
@@ -46,7 +46,7 @@ dsh plugin --profile desktop add dsh-consult-advisor
 
 ### 方式一：npm（推荐）
 
-在 Profile 的 `cordis.patch.yml` 中启用并配置（或装完后直接在设置页 / 胶囊面板里填写）：
+在 Profile 的 `cordis.patch.yml` 中启用并配置（或装完后直接在设置页里填写）：
 
 ```yaml
 - id: consult-advisor
@@ -87,7 +87,7 @@ https://raj601822-debug.github.io/dsh-consult-advisor/index.json
 | MiniMax Code | 本插件 | 落地位置 |
 |---|---|---|
 | 设置 → **顾问 (Beta)** 全局开关 | 设置页「顾问」小节（开关、模型、推理强度、三档策略、生效范围、测试应答） | `client.js` 注册 `settings.section` |
-| 输入框模型菜单 → 顾问 → 选模型 | 对话框底部「顾问」胶囊 + 悬浮控制面板（一键开关、分组搜索选模型、推理强度、协作模式、生效范围、测活、本会话统计） | `client.js` 注册 `conversation.input.right` |
+| 输入框模型菜单 → 顾问 → 选模型 | 宿主模型菜单里的「顾问」行打开对齐 MiniMax Code 的选择面板。菜单与已启用的输入框模型按钮都使用 MiniMax 的顾问图标；选「无」即关闭顾问；选中模型后可从底部进入独立的推理强度视图。设置页保留顾问开关、加入方式与间隔，DSH 特有选项收在高级设置中。 | `client.js` 注册 `conversation.input.model.options` 与 `conversation.input.model.pane` |
 | `/advisor` 斜杠命令 | `/advisor`、`/advisor on\|off\|status\|test\|models\|reset\|provider/model`、`/advisor audit [off\|status]` | `src/advisor-command.js` |
 
 ### 显式独立复核（`/advisor audit`）

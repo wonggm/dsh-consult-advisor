@@ -16,7 +16,7 @@
 | Touching files or running tools | **Zero execution rights**: no tools, no read/write access — returns written advice only |
 | Noisy interruptions every turn | **Quiet by default**: Checkpoint Review consults only on a request from the main model. The optional Turn-End Review stays silent on `NO_CONCERNS` and speaks up only on real issues |
 | Leaking local paths or secrets | **Redacted by default**: paths, emails, long IDs, and credentials are masked or blocked ([`src/outbound.js`](src/outbound.js)) |
-| Switching & device support | **Live config**: composer capsule, Settings, and `/advisor` stay in sync on Desktop and [DSH Go](#dsh-go-phone) |
+| Switching & device support | **Live config**: model menu, Settings, and `/advisor` stay in sync on Desktop and [DSH Go](#dsh-go-phone) |
 
 **30-second quick start:**
 
@@ -24,7 +24,7 @@
 dsh plugin --profile desktop add dsh-consult-advisor
 ```
 
-> Enable it in **Plugins**, then click the **Advisor capsule** in the composer to pick your advisor model.
+> Enable it in **Plugins**, then open the composer model menu, choose **Advisor**, and pick your advisor model.
 > Jump to: [Discover Market](#option-3-discover-plugin-market) · [Three Strategies](#three-collaboration-strategies) · [Three Entry Points](#three-entry-points-one-live-config) · [Explicit Independent Audit](#explicit-independent-audit-advisor-audit) · [Core Features](#core-features) · [DSH Go (Phone)](#dsh-go-phone) · [Data & Privacy](#data-and-privacy) · [Config Reference](#configuration-reference) · [Design](docs/DESIGN.md) · [Roadmap](docs/ROADMAP.md)
 
 ## Quick directory & use cases
@@ -37,7 +37,7 @@ dsh plugin --profile desktop add dsh-consult-advisor
 | **Attach an advisor only to selected main models** | `scope: selected` + `mainModels` filter | [Configuration reference](#configuration-reference) |
 | **Toggle, probe routes, or list host models via CLI** | `/advisor` (`on\|off\|status\|test\|models\|reset`) | [Three entry points](#three-entry-points-one-live-config) |
 | **Ask for one explicit independent review of your next turn** | `/advisor audit` (register / cancel / status) | [Explicit independent audit](#explicit-independent-audit-advisor-audit) |
-| **Use across Desktop & mobile** | Composer capsule / Settings + DSH Go cards & pickers | [DSH Go (phone)](#dsh-go-phone) |
+| **Use across Desktop & mobile** | Model menu / Settings + DSH Go cards & pickers | [DSH Go (phone)](#dsh-go-phone) |
 | **Outbound redaction, secret blocking & preview** | `redactBeforeSend` / `secretPolicy` / `confirmBeforeSend` | [Data and privacy](#data-and-privacy) |
 
 > **Boundary with DSH 0.3 built-ins**: this plugin focuses on **independent second-model written review** (read-only context, zero tools, no tool-action approval or blocking). It is orthogonal to host action-approval experiments (e.g. `dsh-experimental-auto-review`) and global execution timelines (`dsh-timeline`), and does not replace them.
@@ -85,7 +85,7 @@ The settings page, the composer model menu, and `/advisor` all write the same co
 | MiniMax Code | This plugin | Where it lives |
 |---|---|---|
 | Settings → **Advisor (Beta)** global switch | Settings → Advisor section (switch, model, reasoning effort, three strategies, scope, test response) | `client.js` registers `settings.section` |
-| Composer model menu → Advisor → pick a model | Composer toolbar Advisor capsule + floating control popover (switch, model picker, reasoning effort, mode, scope, probe, session stats) | `client.js` registers `conversation.input.right` |
+| Composer model menu → Advisor → pick a model | The host model menu includes an Advisor row. Selecting it opens a Select advisor pane matching MiniMax Code. MiniMax's advisor glyph appears in the menu and on the active composer model trigger. Choose None to turn the advisor off. Select the active model again for its separate Reasoning effort view. The Settings page shows the Advisor switch, join mode and interval; DSH-specific controls appear under Advanced settings. | `client.js` registers `conversation.input.model.options` and `conversation.input.model.pane` |
 | `/advisor` slash command | `/advisor`, `/advisor on\|off\|status\|test\|models\|reset\|provider/model`, `/advisor audit [off\|status]` | `src/advisor-command.js` |
 
 ### Explicit independent audit (`/advisor audit`)

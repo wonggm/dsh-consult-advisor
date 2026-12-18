@@ -139,9 +139,15 @@ test('scope.effect 不会把刚拿到的 form/remote/locale 句柄立即清成 n
   assert.equal(rowBtn.props['data-model-menu-pane'], 'consult-advisor')
   assert.equal(rowBtn.props['data-state'], 'on')
   assert.ok(findNodes(rowBtn, n => n.props?.className === 'ca-mmIcon').length === 1, 'should show the MiniMax advisor icon')
+  const iconPath = findNodes(rowBtn, n => n.type === 'path' && typeof n.props?.d === 'string')[0]
+  assert.ok(iconPath, 'MiniMax advisor glyph is a filled path')
+  assert.equal(iconPath.props.fill, 'currentColor')
+  assert.ok(iconPath.props.d.startsWith('M10.0005 11.9408'), 'uses MiniMax Code advisor icon path')
+  assert.ok(iconPath.props.d.endsWith('10.0005 9.14978Z'))
+  assert.equal(iconPath.props.d.length, 1497)
   assert.ok(collectText(rowBtn).includes('gemini-4-hydrogen-medium'))
   rowBtn.props.onClick()
-  assert.deepEqual(JSON.parse(JSON.stringify(opened)), [{ key: 'consult-advisor', title: '选择顾问模型' }])
+  assert.deepEqual(JSON.parse(JSON.stringify(opened)), [{ key: 'consult-advisor', title: '选择顾问' }])
 
   // Detail pane: None plus provider-grouped models; choosing a model writes the same fields as before.
   harness.unmount()
@@ -154,17 +160,14 @@ test('scope.effect 不会把刚拿到的 form/remote/locale 句柄立即清成 n
   assert.ok(pane, 'should render the advisor pane')
   assert.ok(findNodes(pane, n => n.props?.['data-advisor-none'] === 'true').length === 1, 'should offer None')
   const panelTexts = collectText(pane)
+  assert.ok(panelTexts.includes('选择顾问'), 'title follows MiniMax Code')
+  assert.ok(panelTexts.includes('建议选更强的模型'), 'hint follows MiniMax Code')
   assert.ok(panelTexts.includes('Gemini 4 Hydrogen'), 'expected default provider model in pane')
-  assert.ok(!panelTexts.includes('DeepSeek V4.1'), 'other providers stay behind the provider picker')
-  const providerSelect = findNodes(pane, n => n.type === 'select' && n.props?.className === 'ca-mmProviderSelect')[0]
-  assert.ok(providerSelect, 'should offer a provider picker for the large catalog')
-  assert.ok(JSON.stringify(providerSelect).includes('DeepSeek'))
-  providerSelect.props.onChange({ target: { value: 'deepseek' } })
-  tree = harness.rerender()
-  const filteredPane = findNodes(tree, n => n.props?.['data-advisor-pane'] === 'true')[0]
-  assert.ok(collectText(filteredPane).includes('DeepSeek V4.1'))
-  assert.ok(!collectText(filteredPane).includes('Gemini 4 Hydrogen'))
-  const deepseekBtn = findNodes(filteredPane, n => n.props?.['data-advisor-option'] === 'deepseek/deepseek-chat')[0]
+  assert.ok(panelTexts.includes('DeepSeek V4.1'), 'every provider group is listed under its heading')
+  assert.ok(panelTexts.includes('DeepSeek'), 'provider heading is visible')
+  assert.equal(findNodes(pane, n => n.props?.className === 'ca-mmProviderSelect').length, 0, 'no native provider dropdown')
+  assert.equal(findNodes(pane, n => n.props?.role === 'menuitemradio').length, 3, 'None plus two catalog models')
+  const deepseekBtn = findNodes(pane, n => n.props?.['data-advisor-option'] === 'deepseek/deepseek-chat')[0]
   assert.ok(deepseekBtn, 'DeepSeek V4.1 option should exist')
   deepseekBtn.props.onClick()
   await flush()
@@ -762,19 +765,64 @@ test('Advisor row shows state in the model menu and opens the advisor pane', asy
   off.harness.unmount(); off.ctx.dispose()
 })
 
+test('composer model trigger marker follows the active advisor and clears on disable or unload', () => {
+  const attrs = new Map()
+  const fakeDocument = {
+    documentElement: {
+      setAttribute: (key, value) => attrs.set(key, String(value)),
+      removeAttribute: key => attrs.delete(key),
+    },
+    querySelector: () => null,
+    createElement: () => ({ dataset: {}, textContent: '' }),
+    head: { appendChild() {} },
+  }
+  const harness = createReactHarness()
+  const mod = loadClientModule(harness.react, { document: fakeDocument })
+  const ctx = createCordisLikeCtx()
+  let value = { enabled: true, provider: 'antigravity', model: 'gemini-4-neon' }
+  let listener = null
+  const form = {
+    getSnapshot: () => ({ status: 'ready', writable: true, value }),
+    subscribe: fn => { listener = fn; return () => { listener = null } },
+    async mutate() { return true },
+  }
+  ctx.provide('configForms', { get: () => form })
+  ctx.provide('locale', { getSnapshot: () => ({ active: 'en-US' }), subscribe: () => () => {} })
+  ctx.provide('slots', { inject: () => {}, register: () => () => {} })
+  mod.apply(ctx)
+  assert.equal(attrs.get('data-consult-advisor-active'), 'true', 'active advisor adds the composer glyph marker')
+  value = { ...value, enabled: false }
+  listener()
+  assert.equal(attrs.has('data-consult-advisor-active'), false, 'disabled advisor removes the composer glyph')
+  value = { ...value, enabled: true, provider: '', model: '', route: '' }
+  listener()
+  assert.equal(attrs.has('data-consult-advisor-active'), false, 'missing route removes the composer glyph')
+  value = { ...value, enabled: true, provider: 'minimax-cn', model: 'MiniMax-M4' }
+  listener()
+  assert.equal(attrs.get('data-consult-advisor-active'), 'true')
+  ctx.dispose()
+  assert.equal(attrs.has('data-consult-advisor-active'), false, 'unloading the plugin removes the marker')
+  const bundle = fs.readFileSync(CLIENT_PATH, 'utf8')
+  assert.ok(bundle.includes('html[data-consult-advisor-active="true"] button[aria-haspopup="menu"]'), 'composer trigger rule ships in the bundle')
+  assert.ok(bundle.includes('mask:url("data:image/svg+xml,'), 'trigger glyph uses the MiniMax path as a mask')
+})
+
 test('Advisor model pane offers None, grouped models and effort; None saves off and dismisses', async () => {
   const ctx = await renderAdvisorPane({ enabled: false })
   let pane = findNodes(ctx.tree, n => n.props?.['data-advisor-pane'] === 'true')[0]
   assert.ok(pane, 'advisor pane should render')
-  assert.ok(collectText(pane).includes('选择顾问模型'))
+  assert.ok(collectText(pane).includes('选择顾问'))
+  assert.ok(collectText(pane).includes('建议选更强的模型'))
   assert.ok(collectText(pane).includes('Gemini Neon'))
-  const providerSelect = findNodes(pane, n => n.props?.className === 'ca-mmProviderSelect')[0]
-  assert.ok(providerSelect, 'provider picker avoids a 600-row flat list')
-  assert.ok(JSON.stringify(providerSelect).includes('DeepSeek'))
-  assert.ok(!collectText(pane).includes('DeepSeek V4.1'), 'other providers stay behind the picker')
-  assert.equal(findNodes(pane, n => n.props?.role === 'menuitemradio').length, 3, 'None plus the two active-provider models')
+  assert.ok(collectText(pane).includes('DeepSeek V4.1'), 'every provider group appears in one searchable list')
+  assert.ok(collectText(pane).includes('Antigravity'))
+  assert.ok(collectText(pane).includes('DeepSeek'))
+  assert.equal(findNodes(pane, n => n.props?.className === 'ca-mmProviderSelect').length, 0, 'no native provider dropdown')
+  assert.equal(findNodes(pane, n => n.props?.role === 'menuitemradio').length, 4, 'None plus three catalog models')
   const none = findNodes(pane, n => n.props?.['data-advisor-none'] === 'true')[0]
   assert.equal(none.props['aria-checked'], true)
+  assert.equal(none.props.autoFocus, true, 'None takes initial focus when advisor is inactive, avoiding a host focus ring')
+  assert.equal(findNodes(pane, n => n.props?.['data-advisor-effort-open'] === 'true').length, 0, 'effort footer is hidden while inactive')
   const neon = findNodes(pane, n => n.props?.['data-advisor-option'] === 'antigravity/gemini-4-neon')[0]
   assert.equal(neon.props['aria-checked'], false, 'disabled advisor marks no model as active')
   ctx.harness.unmount(); ctx.ctx.dispose()
@@ -783,13 +831,36 @@ test('Advisor model pane offers None, grouped models and effort; None saves off 
   pane = findNodes(on.tree, n => n.props?.['data-advisor-pane'] === 'true')[0]
   const active = findNodes(pane, n => n.props?.['data-advisor-option'] === 'antigravity/gemini-4-neon')[0]
   assert.equal(active.props['aria-checked'], true)
+  assert.equal(active.props.autoFocus, true, 'selected model takes initial focus')
+  assert.equal(active.props['data-selected'], 'true')
+  const footerOpen = findNodes(pane, n => n.props?.['data-advisor-effort-open'] === 'true')
+  assert.equal(footerOpen.length, 1, 'active model exposes a compact effort footer')
+  assert.ok(collectText(footerOpen[0]).includes('推理强度'))
+  assert.ok(collectText(footerOpen[0]).includes('medium'))
+  footerOpen[0].props.onClick()
+  on.tree = on.harness.rerender()
+  pane = findNodes(on.tree, n => n.props?.['data-advisor-pane'] === 'true')[0]
+  assert.ok(pane.props['data-advisor-parameters'] === 'true', 'effort opens the MiniMax-style parameter view')
+  assert.ok(collectText(pane).includes('Gemini Neon'), 'parameter header names the chosen model')
+  assert.ok(collectText(pane).includes('推理强度'))
   const efforts = findNodes(pane, n => n.props?.['data-advisor-effort-option'] !== undefined)
   assert.deepEqual(efforts.map(n => n.props['data-advisor-effort-option']), ['default', 'low', 'medium', 'high'])
   assert.equal(efforts.find(n => n.props['data-advisor-effort-option'] === 'medium').props['aria-checked'], true)
+  assert.equal(efforts.filter(n => n.props['aria-checked'] === true).length, 1, 'only one effort is selected')
+  assert.equal(efforts.find(n => n.props['data-advisor-effort-option'] === 'medium').props.autoFocus, true)
   const high = efforts.find(n => n.props['data-advisor-effort-option'] === 'high')
   high.props.onClick()
   await flush()
   assert.deepEqual(JSON.parse(JSON.stringify(on.mutates[0])), [{ op: 'set', path: ['reasoningEffort'], value: 'high' }])
+  on.tree = on.harness.rerender()
+  pane = findNodes(on.tree, n => n.props?.['data-advisor-pane'] === 'true')[0]
+  const back = findNodes(pane, n => n.props?.['data-advisor-params-back'] === 'true')[0]
+  assert.ok(back, 'parameter view offers a back control')
+  back.props.onClick()
+  on.tree = on.harness.rerender()
+  pane = findNodes(on.tree, n => n.props?.['data-advisor-pane'] === 'true')[0]
+  assert.equal(pane.props['data-view'], 'list')
+  assert.equal(findNodes(on.tree, n => n.props?.['data-advisor-none'] === 'true').length, 1)
   const noneOn = findNodes(on.tree, n => n.props?.['data-advisor-none'] === 'true')[0]
   noneOn.props.onClick()
   await flush()

@@ -22,7 +22,7 @@ After the three-entry hot updates and three collaboration strategies (`minimax` 
    - `src/runtime.js` aggregates metadata by `sessionId` and globally (capped at 500 sessions to avoid leakage); `tool.js` and `proactive.js` record automatically.
    - `src/probe.js` registers the read-only `GET /plugins/consult-advisor/stats` endpoint (same-origin/CSRF check), the settings "Runtime stats" card fetches and refreshes on demand, and `/advisor status` shows the same session stats.
 6. **Zero-dependency modular frontend (`client-src/` + `scripts/build-client.mjs`)**
-   - The original 1500-line single `client.js` was split into 7 focused source modules (`i18n` / `styles` / `catalog` / `browser` / `settings-section` / `composer-capsule` / `entry`), assembled deterministically into `client.js` by a dependency-free build script and verified byte-for-byte against the sources in `npm run check` and unit tests.
+  - The original 1500-line single `client.js` was split into focused source modules (`i18n` / `styles` / `catalog` / `browser` / `settings-section` / `model-menu` / `review-row` / `entry`), assembled deterministically into `client.js` by a dependency-free build script and verified byte-for-byte against the sources in `npm run check` and unit tests.
 
 ---
 
