@@ -525,7 +525,7 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
   // 每段旧正文原样留住，段与段之间插一条逐字相同的短 assistant 回合，前缀才能逐条命中。
   const messagesForRequest = []
   messageTexts.forEach((text, index) => {
-    if (index > 0) messagesForRequest.push({ role: 'assistant', content: [{ type: 'text', text: SEAL_CHUNK_ACK }] })
+    if (index > 0) messagesForRequest.push({ role: 'assistant', id: `advisor-seal-ack-${index}`, source: { kind: 'model', provider, model }, content: [{ type: 'text', text: SEAL_CHUNK_ACK }] })
     const content = [{ type: 'text', text }]
     if (index === messageTexts.length - 1 && Array.isArray(images)) {
       for (const image of images) {
