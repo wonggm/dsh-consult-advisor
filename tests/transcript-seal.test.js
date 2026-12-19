@@ -126,8 +126,24 @@ test('阶段与 focus 变化只改尾部：工具通道的系统提示逐字不�
   assert.ok(review.payloadText.includes(consultationKindNote('review')))
   assert.ok(breakthrough.payloadText.includes(consultationKindNote('breakthrough')))
   assert.ok(breakthrough.payloadText.includes('这个方案还有别的走法吗'))
-  assert.equal(consultationKindNote('silent-review'), '')
+  assert.equal(buildAdvisorPolicy('general', 'silent-review'), buildAdvisorPolicy('general', 'review'))
+  assert.ok(consultationKindNote('silent-review').includes('silent-review'))
+  assert.ok(consultationKindNote('silent-review').includes('silent-review kind in the system prompt'))
   assert.equal(consultationKindNote('audit'), '')
+})
+
+test('手动咨询之后接自动静默审阅：系统提示逐字相同，前缀只追加，种类说明在末尾', () => {
+  const seal = createTranscriptSeal('s-seal')
+  const manual = prepareAdvisorOutbound(buildConversation(baseEvents()).messages, outboundOptions(seal))
+  const automatic = prepareAdvisorOutbound(
+    buildConversation([...baseEvents(), assistantMessage(9, '第二步完成')]).messages,
+    outboundOptions(seal, { advisorMode: 'silent-review' }),
+  )
+  assert.equal(buildAdvisorPolicy('general', 'review'), buildAdvisorPolicy('general', 'silent-review'))
+  assert.ok(automatic.payloadText.startsWith(manual.payloadText), '自动审阅的提示词必须以上一次手动咨询的提示词开头')
+  assert.ok(automatic.payloadText.includes(consultationKindNote('silent-review')))
+  assert.equal(automatic.payloadMessages.length, 2)
+  assert.equal(automatic.payloadMessages[0], manual.payloadMessages[0])
 })
 
 test('可选历史放不下时只省略它，不动冻结前缀；随后的小消息照常追加', () => {

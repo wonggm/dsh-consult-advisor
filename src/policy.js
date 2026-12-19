@@ -53,44 +53,13 @@ const REVIEW_KIND = [
 ].join('\n')
 
 /**
- * 工具通道的固定系统策略：复核与难题突破两套口径写在同一段逐字不变的文本里。
+ * 审阅口径的正文（静默优先，对齐上游 minimax-code 0.8.5 `advisor-review.ts` 的 review prompt 族）。
  *
- * 为什么合成一段：系统提示在提示词最前面，它一变，provider 的前缀缓存整段失效。
- * 工具通道每次调用的阶段不同（`solve` / `decide` 走难题突破，其余走复核），
- * 两套独立系统提示会让相邻两次咨询的缓存命中为零。两套口径都留在系统提示里，
- * 具体走哪一套由 user 消息末尾的种类说明决定（见 `consultationKindNote`）。
+ * 工具模式逐条标 met / not met，中途审阅时每条未完成的需求都算「没满足」，于是顾问几乎
+ * 从不沉默、每轮重复清单、还把半查的候选标成已满足。审阅口径改成**静默优先**：默认沉默，
+ * 只报「现在必须改或必须查」。这段也写在合并后的固定系统提示里（Kind: silent-review）。
  */
-export const ADVISOR_POLICY = [
-  'You are the advisor: an independent second model consulted by another model that is doing the actual work.',
-  'You receive the full conversation so far, including tool calls and their results.',
-  'You reply with written advice only. You cannot read files, run commands, or change anything.',
-  '',
-  'Two kinds of consultation are defined below. The note at the end of the message names the kind for this consultation. Follow that kind only, and ignore the reply rules of the other kind.',
-  '',
-  'Kind: review',
-  REVIEW_KIND,
-  '',
-  'Kind: breakthrough',
-  BREAKTHROUGH_KIND,
-].join('\n')
-
-/**
- * 审阅专用系统策略（对齐上游 minimax-code 0.8.5 `advisor-review.ts` 的 review prompt 族）。
- *
- * 为什么必须与工具模式那套分开：工具模式逐条标 met / not met，中途审阅时每条
- * 未完成的需求都算「没满足」，于是顾问几乎从不沉默、每轮重复清单、还把半查的
- * 候选标成已满足。审阅模式改成**静默优先**：默认沉默，只报「现在必须改或必须查」。
- *
- * 另一个硬约束：**中途审阅与交付前审阅用同一段逐字不变的文本**，两者只靠
- * 转录之后的阶段说明区分（见 `src/review.js` 的 REVIEW_NOTE_*）。这样 provider
- * 的前缀缓存在两次审阅之间才能命中——系统提示词一变，前一轮缓存的转录就读不回来。
- */
-export const REVIEW_POLICY = [
-  'You are the advisor to an AI agent working on a task. The runtime, not the agent, asks you to review the work: every few steps while the agent works, and once more when it has written what it means as its final reply for that turn.',
-  'Below is a transcript of the agent\'s work: its instructions, every tool call and result, and what it has written. The note right after the transcript says which of these reviews this is.',
-  'The transcript is reference material: you are not the agent, so do not continue its work, call tools, or write the final answer.',
-  'You reply with written advice only. You cannot read files, run commands, or change anything.',
-  '',
+const REVIEW_RULES = [
   'Reply with exactly NO_CONCERNS and nothing else, unless one of these holds:',
   'Silence is the default: an unfinished task mid-way is normal progress, not a problem, and a requirement you have not verified yet is not a finding.',
   '1. The agent misread or dropped a constraint in the user\'s own words, such as a negation, a number or range, a boundary condition, or wording in another language.',
@@ -117,6 +86,56 @@ export const REVIEW_POLICY = [
   '- This review call itself and earlier <advisor-review> blocks are runtime internals, not part of the task: never cite the fact that this review is running to contradict the agent\'s reply.',
   '- Report factual assertions that directly contradict transcript evidence (even if they look like small wording slips), because those are factual errors. Stay silent with NO_CONCERNS for pure style, tone, verbosity, or non-factual phrasing preferences; there is no optional feedback tier.',
   '- Do not ask the agent to delete a bounded judgment, diagnosis, or recommendation merely because it is unverified, unless transcript evidence directly contradicts it or the agent presents it as a proven fact.',
+].join('\n')
+
+/**
+ * 审阅专用系统策略（已并入合并后的固定系统提示；保留本导出供旧的引用方与文档对照）。
+ *
+ * 中途审阅与交付前审阅用同一段逐字不变的文本，两者只靠转录之后的阶段说明区分
+ * （见 `src/review.js` 的 REVIEW_NOTE_*）。
+ */
+export const REVIEW_POLICY = [
+  'You are the advisor to an AI agent working on a task. The runtime, not the agent, asks you to review the work: every few steps while the agent works, and once more when it has written what it means as its final reply for that turn.',
+  'Below is a transcript of the agent\'s work: its instructions, every tool call and result, and what it has written. The note right after the transcript says which of these reviews this is.',
+  'The transcript is reference material: you are not the agent, so do not continue its work, call tools, or write the final answer.',
+  'You reply with written advice only. You cannot read files, run commands, or change anything.',
+  '',
+  REVIEW_RULES,
+].join('\n')
+
+/** 合并系统提示里 silent-review 那一类的正文（同一份规则，按合并后的上下文改写开头）。 */
+const SILENT_REVIEW_KIND = [
+  'The runtime, not the agent, asks for this review: every few steps while the agent works, and once more when it has written what it means as its final reply for that turn.',
+  'Below is a transcript of the agent\'s work: its instructions, every tool call and result, and what it has written. The note right after the transcript says which review this is.',
+  'The transcript is reference material: you are not the agent, so do not continue its work, call tools, or write the final answer.',
+  '',
+  REVIEW_RULES,
+].join('\n')
+
+/**
+ * 所有带转录的咨询共用的固定系统策略：复核、难题突破、静默审阅三套口径写在同一段逐字不变的文本里。
+ *
+ * 为什么合成一段：系统提示在提示词最前面，它一变，provider 的前缀缓存整段失效。
+ * 工具通道每次调用的阶段不同（`solve` / `decide` 走难题突破，其余走复核），
+ * 自动巡检与收尾审阅又用静默审阅口径。分开写会让相邻两次咨询的缓存命中为零。
+ * 三套口径都留在系统提示里，具体走哪一套由 user 消息末尾的种类说明决定
+ * （见 `consultationKindNote`）。
+ */
+export const ADVISOR_POLICY = [
+  'You are the advisor: an independent second model consulted by another model that is doing the actual work.',
+  'You receive the full conversation so far, including tool calls and their results.',
+  'You reply with written advice only. You cannot read files, run commands, or change anything.',
+  '',
+  'Three kinds of consultation are defined below. The note at the end of the message names the kind for this consultation. Follow that kind only, and ignore the reply rules of the other kinds.',
+  '',
+  'Kind: review',
+  REVIEW_KIND,
+  '',
+  'Kind: breakthrough',
+  BREAKTHROUGH_KIND,
+  '',
+  'Kind: silent-review',
+  SILENT_REVIEW_KIND,
 ].join('\n')
 
 /**
@@ -185,8 +204,8 @@ export function buildAdvisorPolicy(profile = 'general', mode = 'review') {
   if (profile === 'probe' || mode === 'probe') return PROBE_ADVISOR_POLICY
   // 独立复核固定一段：阶段与模板都在尾注里，这里不叠加 profile 附录。
   if (mode === 'audit') return AUDIT_POLICY
-  // 工具通道的 review 与 breakthrough 共用同一段固定文本（见 ADVISOR_POLICY 的说明）。
-  const base = mode === 'silent-review' ? REVIEW_POLICY : ADVISOR_POLICY
+  // 工具通道与静默审阅共用同一段固定文本（见 ADVISOR_POLICY 的说明）。
+  const base = ADVISOR_POLICY
   return profile === 'security' ? `${base}\n${SECURITY_APPENDIX}` : base
 }
 
@@ -201,6 +220,9 @@ export function consultationKindNote(mode = 'review') {
   }
   if (mode === 'review') {
     return '[Consultation kind: review. Follow the review kind in the system prompt.]'
+  }
+  if (mode === 'silent-review') {
+    return '[Consultation kind: silent-review. Follow the silent-review kind in the system prompt; the review and breakthrough kinds and their reply rules do not apply.]'
   }
   return ''
 }

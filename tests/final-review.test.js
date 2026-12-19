@@ -101,7 +101,7 @@ const assistantMessage = text => ({
   data: { message: { content: [{ type: 'text', text }] } },
 })
 
-test('审阅提示词族：与工具模式分开，静默优先 + 禁自指 + 无反证不删判断 + 增量更正', () => {
+test('审阅提示词族：静默优先，与工具模式共用同一段固定系统提示（缓存靠它）+ 禁自指 + 无反证不删判断 + 增量更正', () => {
   const review = buildAdvisorPolicy('general', 'silent-review')
   assert.ok(review.includes('NO_CONCERNS'))
   assert.ok(review.includes('Reply with exactly NO_CONCERNS and nothing else'))
@@ -111,10 +111,13 @@ test('审阅提示词族：与工具模式分开，静默优先 + 禁自指 + �
   assert.ok(/Do not ask the agent to delete a bounded judgment/i.test(review), '无明确反证不删有边界判断')
   // 中途审阅、产物交付、纯回答与二审的 system prompt 必须逐字相同（provider 前缀缓存要靠它）。
   assert.equal(buildAdvisorPolicy('general', 'silent-review'), buildAdvisorPolicy('general', 'silent-review'))
-  // 工具模式仍是三段式散文（与上游一致：审阅与工具询问是两套提示词）。
+  // 工具通道、静默审阅、难题突破共用同一段逐字不变的固定文本；走哪套口径由末尾的种类说明决定。
   const tool = buildAdvisorPolicy('general', 'review')
   assert.ok(tool.includes('Requirements'))
-  assert.ok(!tool.includes('NO_CONCERNS'))
+  assert.equal(review, tool, '相邻两次咨询的系统提示必须逐字相同')
+  assert.equal(buildAdvisorPolicy('general', 'silent-review'), buildAdvisorPolicy('general', 'breakthrough'))
+  assert.ok(review.includes('Kind: silent-review'))
+  assert.ok(review.includes('Kind: review'))
   // 四种阶段说明彼此区分且各守边界。
   assert.notEqual(REVIEW_NOTE_PROACTIVE, REVIEW_NOTE_FINAL)
   assert.notEqual(REVIEW_NOTE_ANSWER, REVIEW_NOTE_FINAL)

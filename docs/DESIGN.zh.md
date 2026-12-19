@@ -61,7 +61,7 @@
 | `src/conversation.js` | 事件流 → 对话上下文（含 `tool/call` 参数）、`compact` 压缩与超窗裁剪 |
 | `src/outbound.js` | 各通道共享的快照读取、脱敏/凭据拦截、隐私档位、图片闸门、裁剪与渲染管线 |
 | `src/transcript-seal.js` | 会话级冻结转录前缀：已发送正文原样复用、按半个预算一块淘汰、用户消息钉住、宿主改写后的过期判定 |
-| `src/policy.js` | 固定系统提示：工具通道一段文本容纳复核与难题突破两套口径、审阅专用提示词族（`silent-review`）、独立复核提示、安全侧重、咨询种类说明与字数软约束 |
+| `src/policy.js` | 固定系统提示：工具通道与静默审阅共用一段文本容纳复核、难题突破与静默审阅三套口径、独立复核提示、安全侧重、咨询种类说明与字数软约束 |
 | `src/tool.js` / `src/stuck-detector.js` | `consult_advisor` 工具执行入口、`phase`/`focus` 契约与多信号「卡住」检测器 |
 | `src/proactive.js` | `agent/pre-step` 定时巡检引擎与 `plugin:consult-advisor` notice 构造 |
 | `src/delivery.js` | 工具语义分类（写类 / 只读 / 挂起 / 未知）、三类交付判定（`final` / `answer` / `interim`）、防零写入谎报与二审显式产物变更判定 |
@@ -126,7 +126,7 @@
 - **收尾审阅防漂移与二审重武装修正（2026-12-10 已落地，267/267 单测绿）**：
   - **三类交付分口径**：`classifyTurnDelivery()` 扩为 `final` / `answer` / `interim`；全只读且未声称改动产物的回合走 `REVIEW_NOTE_ANSWER`（换口径不关闸），零写入却声称改动/修复产物仍升格 `final` 防谎报。
   - **二审显式产物变更重武装**：保持 `finalReviewMaxPerTurn: 2`，但一审之后仅当发生显式产物变更（`isExplicitArtifactMutation`：`write`/`edit` 或含明确写/脚本落盘标记的 shell 命令）才允许重触二审，并附带 `REVIEW_NOTE_FOLLOWUP` 只审新增改动与未闭环硬伤；一审后的只读查证与无写标记查日志脚本不再重触二审。
-  - **防漂移与增量更正纪律**：`REVIEW_POLICY`（保持单段固定文本以保前缀缓存）补入禁自指、无明确反证不删有边界判断、事实断言错误必报但纯风格静默（不设 `optional` 栏位）；`REVIEW_NOTE_FINAL` / `REVIEW_NOTE_ANSWER` 优先回指本轮最新人工消息；`FINAL_REVIEW_PREAMBLE` 从首轮起禁全文重写与答辩体，改为面向用户的简短增量更正且限制证据边界篇幅不淹没主答案。
+  - **防漂移与增量更正纪律**：静默审阅口径现并入三口径共用的 `ADVISOR_POLICY`（仍是单段固定文本，以保前缀缓存），补入禁自指、无明确反证不删有边界判断、事实断言错误必报但纯风格静默（不设 `optional` 栏位）；`REVIEW_NOTE_FINAL` / `REVIEW_NOTE_ANSWER` 优先回指本轮最新人工消息；`FINAL_REVIEW_PREAMBLE` 从首轮起禁全文重写与答辩体，改为面向用户的简短增量更正。
 - **效果观测层与预算闸门（2026-12-11 已落地，286/286 单测绿）**：
   - **决策日志**（`src/decision-log.js`）：每次介入写一条 `decision` 记录到 `$DSH_HOME/consult-advisor/decisions.jsonl`（append-only，按字节轮转，默认保留 3 个文件）。**只写元数据与建议哈希**：时间、会话、轮次、通道（tool / proactive / finalReview）、结局、耗时、token、建议正文的 SHA-256 前 12 位——正文与任何对话内容都不落盘。默认开（`decisionLogEnabled`），关掉即完全不写。
   - **采纳推断**（`src/adoption.js`）：用结构事实而非语义理解判断建议有没有被采纳——送达后主模型做了**写类**操作记 `write`；**交付前收尾审阅**之后主模型又产出一条回复记 `rewrite`；回合结束仍无信号记 `none`。工具通道的「下一条回复」不算改写（那只是它本轮正常的一步），否则该指标会恒等于 100%。结论以 `response` 记录补写并按 id 关联。
