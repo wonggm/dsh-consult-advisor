@@ -944,8 +944,9 @@ function prepareOutboundCore(messages, options, seal) {
   const totalNewCost = sanitized.reduce((sum, message) => sum + messageSerializedCost(message), 0)
   const sealInUse = seal !== undefined
   const frozenBytesNow = sealInUse ? sealBytes(seal) : 0
-  // 有冻结前缀时给追加留一截预算；没有冻结前缀时沿用整份预算。
-  const appendReserve = sealInUse ? Math.floor(effectiveBudgetBytes * SEAL_HEADROOM_FRACTION) : 0
+  // 留白只约束首次填充（冻结区还是空的时候）：之后的新消息可以用这截余量追加，
+  // 直到冻结区加新内容重新顶到整份预算。
+  const appendReserve = sealInUse && frozenBytesNow === 0 ? Math.floor(effectiveBudgetBytes * SEAL_HEADROOM_FRACTION) : 0
   const renderedTokens = rendered => estimateTokensForBytes(utf8Bytes(systemText) + utf8Bytes(rendered.payloadText))
     + rendered.imageGate.images.length * 1000
     + (options.maxOutputTokens ?? 2048)

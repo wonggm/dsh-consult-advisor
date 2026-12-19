@@ -169,6 +169,19 @@ test('有冻结前缀时首轮为追加留一截预算；必要证据装不下�
   assert.ok(transcriptBytes(sealed.payloadText) < transcriptBytes(unsealed.payloadText), '留白之后首轮转录比装满预算短')
   assert.equal(sealed.coverage.requiredCovered, sealed.coverage.requiredTotal)
 
+  // 留白属于之后的追加：第二次调用可以用掉这截余量，不触发淘汰。
+  const appendSeal = createTranscriptSeal('s-seal')
+  prepareAdvisorOutbound(buildConversation(baseEvents()).messages, outboundOptions(appendSeal))
+  const frozenAfterFirst = sealBytes(appendSeal)
+  assert.ok(frozenAfterFirst <= 24_000 * 0.9 + 1)
+  const appended = prepareAdvisorOutbound(
+    buildConversation([...baseEvents(), assistantMessage(9, `第二步 ${'y'.repeat(2_000)}`)]).messages,
+    outboundOptions(appendSeal),
+  )
+  assert.equal(appendSeal.evicted, 0, '追加用留白，不淘汰前缀')
+  assert.ok(appended.payloadText.includes('y'.repeat(500)))
+  assert.ok(sealBytes(appendSeal) > frozenAfterFirst)
+
   // 必要证据本身就超过留白后的预算：按整份预算发，必要证据一条不丢。
   const heavy = [
     { seq: 1, type: 'turn/start', data: { turn: 1 } },
