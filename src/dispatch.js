@@ -71,6 +71,7 @@ export async function prepareDispatch(ctx, options) {
   const { agent, config, readConfig, route, readRoute, mainModel, outbound, rebuild, signal,
     versionCheck, reserve, settleReservation, renewReservation, activity, replanForRoute,
     batchPlan, maxOutputTokens,
+    advisorSessionId,
     requireConfirm = false, confirmNotice = '', confirmationTimeoutMs,
     reviewProfile = config.reviewProfile, advisorMode = 'silent-review' } = options
   const { provider, model } = route
@@ -173,6 +174,8 @@ export async function prepareDispatch(ctx, options) {
     reserve, settleReservation, renewReservation, activity,
     ...(typeof replanForRoute === 'function' ? { replanForRoute } : {}),
     system: buildAdvisorPolicy(reviewProfile, advisorMode),
+    // 顾问请求自己的缓存键：与主模型的请求分开，顾问之间互不串（路由支持时生效）。
+    ...(typeof advisorSessionId === 'string' && advisorSessionId !== '' ? { advisorSessionId } : {}),
     routeContract: config.routeContract, routeTransport: config.routeTransport,
     routeSandbox: config.routeSandbox, reasoningEffort: config.reasoningEffort,
     maxTokens: Number.isSafeInteger(maxOutputTokens) && maxOutputTokens > 0 ? maxOutputTokens : config.maxOutputTokens,
@@ -232,6 +235,7 @@ export async function prepareDispatch(ctx, options) {
           inventory: outbound.inventory,
           strategy: outbound.coverage?.strategy,
           edited: true,
+          ...(outbound.frozen === undefined ? {} : { frozen: outbound.frozen }),
           batchSkipReason: outbound.needsChunking === true || batchPlan?.feasible === true ? 'user_edited' : undefined,
           editedClipped: edited.truncated,
           truncationCauses: edited.truncated ? ['edited_clip'] : [],

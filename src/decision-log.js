@@ -387,6 +387,10 @@ export function sanitizeLogEntry(entry, ts) {
     else {
       const tokens = nonNegInt(entry.tokens, MAX_LOG_TOKENS)
       if (tokens !== undefined) out.tokens = tokens
+      for (const key of ['inputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'outputTokens']) {
+        const bucket = nonNegInt(entry[key], MAX_LOG_TOKENS)
+        if (bucket !== undefined) out[key] = bucket
+      }
     }
     if (entry.adviceHash === '' || (typeof entry.adviceHash === 'string' && HASH_RE.test(entry.adviceHash))) {
       out.adviceHash = entry.adviceHash

@@ -60,7 +60,8 @@ This plugin uses [MiniMax Code advisor mode](https://code.minimax.io/docs/code/a
 | `src/config.js` / `src/live.js` | Config normalization, volatile ref reading, preset/native top-level/main-model whitelist/self-consultation checks |
 | `src/conversation.js` | Event stream → conversation context (including `tool/call` arguments), `compact` compression, and window trimming |
 | `src/outbound.js` | Shared snapshot reading, redaction/credential rejection, privacy tiers, image gates, trimming, and rendering across channels |
-| `src/policy.js` | Three-strategy system prompts (`minimax` / `breakthrough` / `proactive`) plus the dedicated review prompt family (`silent-review`), security emphasis, and brevity hints |
+| `src/transcript-seal.js` | Per-session frozen transcript prefix: verbatim reuse of what was already sent, half-budget eviction steps, pinned user messages, and stale detection after host rewrites |
+| `src/policy.js` | Fixed system prompts: one tool-channel prompt with the review and breakthrough kinds, the dedicated review prompt family (`silent-review`), the audit prompt, security emphasis, consultation kind notes, and brevity hints |
 | `src/tool.js` / `src/stuck-detector.js` | `consult_advisor` tool entrypoint, staged `phase`/`focus` contract, and multi-signal stuck detector |
 | `src/proactive.js` | `agent/pre-step` periodic patrol engine and `plugin:consult-advisor` notice construction |
 | `src/delivery.js` | Tool semantic classification (`mutating`/`readonly`/`async`/`unknown`), 3-way turn classification (`final`/`answer`/`interim`), false-claim guard, and explicit artifact mutation check for follow-up re-arming |

@@ -21,6 +21,7 @@ import {
 } from './output-integrity.js'
 import { normalizeUsage } from './usage.js'
 import { estimateTokens } from './budget.js'
+import { createTranscriptSeal } from './transcript-seal.js'
 
 function newTurnCounters() {
   return {
@@ -314,6 +315,9 @@ export function createRuntime(options = {}) {
   // 按 sessionId 累计轻量顾问调用统计（仅元数据，不含任何正文）。
   const sessionStats = new Map()
   const MAX_STATS_SESSIONS = 500
+  // 按 sessionId 保存已发给顾问的转录前缀（冻结状态，含正文；只在本进程内有效）。
+  const transcriptSeals = new Map()
+  const MAX_TRANSCRIPT_SEALS = 8
   const emptyStats = () => ({
     totalCalls: 0,
     okCalls: 0,
@@ -1321,6 +1325,13 @@ export function createRuntime(options = {}) {
         coverage: entry.coverage,
         durationMs: entry.durationMs,
         tokens: usage?.totalTokens,
+        // 缓存两桶单列：命中多少、写入多少决定下一次调用省多少，只留合计就看不见。
+        ...(usage === undefined ? {} : {
+          inputTokens: usage.inputTokens,
+          cacheReadTokens: usage.cacheReadTokens,
+          cacheWriteTokens: usage.cacheWriteTokens,
+          outputTokens: usage.outputTokens,
+        }),
         usageUnknown: dispatched && usage === undefined,
         advice: entry.advice,
         // 严重度门限的元数据（只有计数与固定枚举，正文由 decision-log 侧白名单化后再落盘）。
@@ -1370,6 +1381,24 @@ export function createRuntime(options = {}) {
      */
     reserveDecisionId() {
       return insights?.reserveId?.() ?? ''
+    },
+
+    /**
+     * 取一个会话的转录冻结状态（没有就新建；超过上限时丢掉最久未用的那个）。
+     * @param {string} sessionId 会话 id。
+     * @returns {object|undefined} 冻结状态；sessionId 非法时返回 undefined。
+     */
+    transcriptSeal(sessionId) {
+      if (typeof sessionId !== 'string' || sessionId === '') return undefined
+      let seal = transcriptSeals.get(sessionId)
+      if (seal !== undefined) transcriptSeals.delete(sessionId)
+      else if (transcriptSeals.size >= MAX_TRANSCRIPT_SEALS) {
+        const oldest = transcriptSeals.keys().next().value
+        if (oldest !== undefined) transcriptSeals.delete(oldest)
+      }
+      if (seal === undefined) seal = createTranscriptSeal(sessionId)
+      transcriptSeals.set(sessionId, seal)
+      return seal
     },
 
     /**
@@ -1738,6 +1767,7 @@ export function createRuntime(options = {}) {
       runtime.refinements.clear()
       sessionStats.clear()
       sessionById.clear()
+      transcriptSeals.clear()
       globalStat = emptyStats()
     },
   }

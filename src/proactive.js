@@ -250,7 +250,7 @@ export function createProactivePreStep(deps) {
       // 阶段说明与严重度格式段写在转录之后：审阅族 system prompt 逐字不变，保住前缀缓存；
       // 同时与收尾审阅共用严重度门限，避免低严重度 nit 在中途打断主模型。
       const note = `${REVIEW_NOTE_PROACTIVE}\n\n${REVIEW_SEVERITY_INSTRUCTION}`
-      const prepareOutbound = (messages, snap = snapshot, routeCapacity = primaryCapacity) => prepareAdvisorOutbound(messages, {
+      const prepareOutbound = (conversation, snap = snapshot, routeCapacity = primaryCapacity, probeSeal = false) => prepareAdvisorOutbound(conversation.messages, {
         channel: 'proactive',
         contextMode,
         contextStrategy: config.contextStrategy,
@@ -272,8 +272,14 @@ export function createProactivePreStep(deps) {
         outboundImagesEnabled: config.outboundImagesEnabled,
         maxOutboundImages: config.maxOutboundImages,
         maxOutboundImageBytes: config.maxOutboundImageBytes,
+        // 冻结前缀：旧转录按原样留在请求开头，只追加新消息（保住 provider 的前缀缓存）。
+        sessionId,
+        transcriptSeal: runtime.transcriptSeal?.(sessionId),
+        replacements: conversation.replacements,
+        offloads: conversation.offloads,
+        probeSeal,
       })
-      const outbound = prepareOutbound(conversation.messages, snapshot)
+      const outbound = prepareOutbound(conversation, snapshot)
       if (outbound.blocked) {
         runtime.recordAdvisorCall?.(sessionId, {
           status: 'blocked_content',
@@ -345,13 +351,14 @@ export function createProactivePreStep(deps) {
         reviewProfile: config.reviewProfile,
         advisorMode: 'silent-review',
         imageCount: images.length,
-        rebuildForCapacity: fallbackCapacity => prepareOutbound(conversation.messages, snapshot, fallbackCapacity),
+        rebuildForCapacity: fallbackCapacity => prepareOutbound(conversation, snapshot, fallbackCapacity, true),
       })
 
       const prepared = await prepareDispatch(ctx, {
         agent, config, readConfig, route: routeInfo, readRoute: () => routeOf(sessionId),
         mainModel: modelSelection, outbound, maxOutputTokens: effectiveMaxOutputTokens, signal: guard.signal, versionCheck: guard.check,
         replanForRoute,
+        advisorSessionId: `${sessionId}:advisor`,
         // 巡检确认窗设通道上限：不超过 proactiveTimeoutMs，避免 pre-step 无限阻塞主循环。
         confirmationTimeoutMs: Math.min(
           config.confirmationTimeoutMs ?? 120000,
@@ -372,7 +379,7 @@ export function createProactivePreStep(deps) {
         settleReservation: handle => { runtime.settleDispatch?.(handle) },
         rebuild: async active => {
           const fresh = await readSessionSnapshot(ctx, runtime, agent.session, active, undefined, config.maxEvents)
-          return prepareOutbound(buildConversation(fresh.events).messages, fresh)
+          return prepareOutbound(buildConversation(fresh.events), fresh)
         },
       })
       if (!prepared.request) {

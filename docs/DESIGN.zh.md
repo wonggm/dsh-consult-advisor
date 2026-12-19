@@ -60,7 +60,8 @@
 | `src/config.js` / `src/live.js` | 配置归一化、volatile 引用读取、preset/原生顶层/主模型白名单/防自问校验 |
 | `src/conversation.js` | 事件流 → 对话上下文（含 `tool/call` 参数）、`compact` 压缩与超窗裁剪 |
 | `src/outbound.js` | 各通道共享的快照读取、脱敏/凭据拦截、隐私档位、图片闸门、裁剪与渲染管线 |
-| `src/policy.js` | 三档策略系统提示（`minimax` / `breakthrough` / `proactive`）+ 审阅专用提示词族（`silent-review`）、安全侧重与字数软约束 |
+| `src/transcript-seal.js` | 会话级冻结转录前缀：已发送正文原样复用、按半个预算一块淘汰、用户消息钉住、宿主改写后的过期判定 |
+| `src/policy.js` | 固定系统提示：工具通道一段文本容纳复核与难题突破两套口径、审阅专用提示词族（`silent-review`）、独立复核提示、安全侧重、咨询种类说明与字数软约束 |
 | `src/tool.js` / `src/stuck-detector.js` | `consult_advisor` 工具执行入口、`phase`/`focus` 契约与多信号「卡住」检测器 |
 | `src/proactive.js` | `agent/pre-step` 定时巡检引擎与 `plugin:consult-advisor` notice 构造 |
 | `src/delivery.js` | 工具语义分类（写类 / 只读 / 挂起 / 未知）、三类交付判定（`final` / `answer` / `interim`）、防零写入谎报与二审显式产物变更判定 |

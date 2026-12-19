@@ -506,7 +506,7 @@ export function createFinalReviewHook(deps) {
       })
       // 阶段说明之后追加**严重度格式段**：它只在 user 消息末尾，system prompt 与
       // 四段阶段说明都逐字不变（provider 的前缀缓存断点不受影响）。
-      const prepareOutbound = (messages, snap = snapshot, routeCapacity = primaryCapacity) => prepareAdvisorOutbound(messages, {
+      const prepareOutbound = (conversation, snap = snapshot, routeCapacity = primaryCapacity, probeSeal = false) => prepareAdvisorOutbound(conversation.messages, {
         channel: 'finalReview',
         contextMode,
         contextStrategy: config.contextStrategy,
@@ -528,8 +528,14 @@ export function createFinalReviewHook(deps) {
         outboundImagesEnabled: config.outboundImagesEnabled,
         maxOutboundImages: config.maxOutboundImages,
         maxOutboundImageBytes: config.maxOutboundImageBytes,
+        // 冻结前缀：旧转录按原样留在请求开头，只追加新消息（保住 provider 的前缀缓存）。
+        sessionId,
+        transcriptSeal: runtime.transcriptSeal?.(sessionId),
+        replacements: conversation.replacements,
+        offloads: conversation.offloads,
+        probeSeal,
       })
-      const outbound = prepareOutbound(conversation.messages, snapshot, primaryCapacity)
+      const outbound = prepareOutbound(conversation, snapshot, primaryCapacity)
       if (outbound.blocked) {
         runtime.recordAdvisorCall?.(sessionId, {
           status: 'blocked_content',
@@ -628,12 +634,13 @@ export function createFinalReviewHook(deps) {
           reviewProfile: config.reviewProfile,
           advisorMode: 'silent-review',
           imageCount: images.length,
-          rebuildForCapacity: fallbackCapacity => prepareOutbound(conversation.messages, snapshot, fallbackCapacity),
+          rebuildForCapacity: fallbackCapacity => prepareOutbound(conversation, snapshot, fallbackCapacity, true),
         })
         const prepared = await prepareDispatch(ctx, {
           agent, config, readConfig, route: routeInfo, readRoute: () => routeOf(sessionId),
           mainModel, outbound: effectiveOutbound, maxOutputTokens: effectiveMaxOutputTokens, signal: guard.signal, versionCheck: guard.check,
           replanForRoute,
+          advisorSessionId: `${sessionId}:advisor`,
           // 物理派发的同步预占：并发名额 + 预算额度一次占住（每次派发各一条）；
           // 预占 TTL 与收尾复核超时对齐，并在流式传输中按事件续期。
           reserve: payload => (typeof runtime.reserveDispatch === 'function'
@@ -649,7 +656,7 @@ export function createFinalReviewHook(deps) {
           settleReservation: handle => { runtime.settleDispatch?.(handle) },
           rebuild: async active => {
             const fresh = await readSessionSnapshot(ctx, runtime, agent.session, active, undefined, config.maxEvents)
-            return prepareOutbound(buildConversation(fresh.events).messages, fresh, primaryCapacity)
+            return prepareOutbound(buildConversation(fresh.events), fresh, primaryCapacity)
           },
         })
         if (!prepared.request) {

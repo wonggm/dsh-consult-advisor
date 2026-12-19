@@ -948,6 +948,11 @@ export function allocateDynamicBudget(sanitizedMessages, inventory, maxBytes, op
  *   edited?: boolean,
  *   editedClipped?: boolean,
  *   insufficientCapacity?: boolean,
+ *   frozen?: {
+ *     requiredTotal: number, requiredCovered: number, missingRefs?: string[],
+ *     omittedBackground?: number, clippedBackground?: number, omittedOptional?: number, clippedOptional?: number,
+ *     compactedOptional?: number, sourceClippedRequired?: number, scanCappedRequired?: number, unknownDenominator?: boolean,
+ *   },
  *   batchSkipReason?: string,
  *   plannedBatches?: number,
  *   maxBatches?: number,
@@ -968,12 +973,16 @@ export function allocateDynamicBudget(sanitizedMessages, inventory, maxBytes, op
 export function buildCoverageSummary(input) {
   const inventory = input.inventory
   const allocation = input.allocation
+  const frozen = input.frozen
   const strategy = input.strategy ?? 'smart'
   const gaps = new Set()
 
   if (inventory?.sourceGaps?.upstreamEventsOverflow) gaps.add('source_overflow')
   if ((inventory?.sourceGaps?.requiredSourceClippedItems ?? 0) > 0) gaps.add('source_clipped')
   if ((inventory?.sourceGaps?.requiredScanCappedItems ?? 0) > 0) gaps.add('scan_cap')
+  if (frozen?.unknownDenominator === true) gaps.add('source_overflow')
+  if ((frozen?.sourceClippedRequired ?? 0) > 0) gaps.add('source_clipped')
+  if ((frozen?.scanCappedRequired ?? 0) > 0) gaps.add('scan_cap')
 
   for (const cause of Array.isArray(input.truncationCauses) ? input.truncationCauses : []) {
     if (COVERAGE_GAPS.includes(cause)) gaps.add(cause)
@@ -988,9 +997,10 @@ export function buildCoverageSummary(input) {
   // 未分批只解释发送方式；证据缺口由实际交付决定。
   const batchSkipReason = typeof input.batchSkipReason === 'string' ? input.batchSkipReason : undefined
 
-  const requiredTotal = inventory?.requiredTotal ?? 0
-  const unknownDenominator = inventory?.unknownDenominator === true
-  const emptyInventory = inventory?.emptyInventory === true || requiredTotal === 0
+  const requiredTotal = (inventory?.requiredTotal ?? 0) + (frozen?.requiredTotal ?? 0)
+  const unknownDenominator = inventory?.unknownDenominator === true || frozen?.unknownDenominator === true
+  const emptyInventory = (inventory?.emptyInventory === true || (inventory?.requiredTotal ?? 0) === 0)
+    && (frozen?.requiredTotal ?? 0) === 0
   // 只看最终交付；先压缩再省略也只计一次。多批只投递必要项。
   const soft = { omittedBackground: 0, clippedBackground: 0, omittedOptional: 0, clippedOptional: 0 }
   for (const item of inventory?.items ?? []) {
@@ -1009,11 +1019,17 @@ export function buildCoverageSummary(input) {
   const compactedOptional = allocation?.itemDelivery || input.batchSummary
     ? soft.omittedOptional + soft.clippedOptional
     : allocation?.compactedOptionalCount ?? 0
+  soft.omittedBackground += frozen?.omittedBackground ?? 0
+  soft.clippedBackground += frozen?.clippedBackground ?? 0
+  soft.omittedOptional += frozen?.omittedOptional ?? 0
+  soft.clippedOptional += frozen?.clippedOptional ?? 0
+  const compactedOptionalTotal = compactedOptional + (frozen?.compactedOptional ?? 0)
 
-  let requiredCovered = allocation?.requiredCoveredCount ?? 0
+  let requiredCovered = (allocation?.requiredCoveredCount ?? 0) + (frozen?.requiredCovered ?? 0)
   let missingRefs = Array.isArray(allocation?.requiredIncompleteRefs)
     ? [...allocation.requiredIncompleteRefs]
     : []
+  missingRefs.push(...(frozen?.missingRefs ?? []))
   let batchesPlanned = 1
   let batchesCompleted = 1
   let synthesized = false
@@ -1025,8 +1041,11 @@ export function buildCoverageSummary(input) {
     batchesPlanned = input.batchSummary.batchesPlanned
     batchesCompleted = input.batchSummary.batchesCompleted
     synthesized = input.batchSummary.synthesized === true
-    requiredCovered = input.batchSummary.requiredCovered
-    missingRefs = Array.isArray(input.batchSummary.missingRefs) ? [...input.batchSummary.missingRefs] : []
+    requiredCovered = input.batchSummary.requiredCovered + (frozen?.requiredCovered ?? 0)
+    missingRefs = [
+      ...(Array.isArray(input.batchSummary.missingRefs) ? input.batchSummary.missingRefs : []),
+      ...(frozen?.missingRefs ?? []),
+    ]
     if (missingRefs.length > 0 || batchesCompleted < batchesPlanned) gaps.add('missing_chunks')
     if (input.batchSummary.synthesisInputCondensed === true) gaps.add('synthesis_condensed')
     if (input.batchSummary.synthesisTruncated === true) gaps.add('synthesis_truncated')
@@ -1058,7 +1077,7 @@ export function buildCoverageSummary(input) {
       ? 'chunked_complete'
       : 'partial'
   } else if (!hasHardGap) {
-    status = compactedOptional + soft.omittedBackground + soft.clippedBackground > 0 ? 'compacted' : 'complete'
+    status = compactedOptionalTotal + soft.omittedBackground + soft.clippedBackground > 0 ? 'compacted' : 'complete'
   }
 
   return Object.freeze({
@@ -1068,7 +1087,7 @@ export function buildCoverageSummary(input) {
     requiredCovered: Math.min(requiredCovered, requiredTotal),
     unknownDenominator,
     emptyInventory,
-    compactedOptional,
+    compactedOptional: compactedOptionalTotal,
     ...soft,
     ...(batchSkipReason ? { batchSkipReason } : {}),
     plannedBatches: input.plannedBatches ?? (input.batchSummary?.batchesPlanned ?? undefined),

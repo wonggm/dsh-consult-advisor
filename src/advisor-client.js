@@ -471,6 +471,7 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
   const {
     provider, model, reasoningEffort, maxTokens, payloadText, images, signal,
     routeContract, routeTransport, routeSandbox, reviewProfile, advisorMode,
+    advisorSessionId,
   } = request
   const observed = isObservableRoute(provider)
   const enforce = observed && routeContract !== 'allow-unverified'
@@ -544,6 +545,7 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
       messages: [{ role: 'user', content: userContent }],
       tools: [],
       purpose: 'advisor',
+      ...(typeof advisorSessionId === 'string' && advisorSessionId !== '' ? { sessionId: advisorSessionId } : {}),
       signal: streamAbort.signal,
       // 以下三项只对 antigravity 适配器有意义；其它适配器不传未知字段。
       ...observed ? { agyOnEvent: event => { observer.onEvent(event); activity?.onEvent('agy'); request.renewReservation?.(reservationHandle) } } : {},

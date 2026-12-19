@@ -451,7 +451,7 @@ export function createTool(
         })
         const effectiveStrategy = resolveEffectiveContextStrategy('tool', config)
 
-        const prepareOutbound = (messages, snap = snapshot, routeCapacity = primaryCapacity) => prepareAdvisorOutbound(messages, {
+        const prepareOutbound = (conversation, snap = snapshot, routeCapacity = primaryCapacity, probeSeal = false) => prepareAdvisorOutbound(conversation.messages, {
           channel: 'tool',
           contextMode,
           contextStrategy: config.contextStrategy,
@@ -473,9 +473,16 @@ export function createTool(
           outboundImagesEnabled: config.outboundImagesEnabled,
           maxOutboundImages: config.maxOutboundImages,
           maxOutboundImageBytes: config.maxOutboundImageBytes,
+          // 冻结前缀：旧转录按原样留在请求开头，只追加新消息（保住 provider 的前缀缓存）。
+          sessionId,
+          transcriptSeal: runtime.transcriptSeal?.(sessionId),
+          replacements: conversation.replacements,
+          offloads: conversation.offloads,
+          probeSeal,
+          multiBatchEnabled: config.multiBatchEnabled === true,
         })
 
-        const outbound = prepareOutbound(conversation.messages, snapshot, primaryCapacity)
+        const outbound = prepareOutbound(conversation, snapshot, primaryCapacity)
         if (outbound.blocked) {
           runtime.recordAdvisorCall?.(sessionId, {
             status: 'blocked_content',
@@ -589,8 +596,8 @@ export function createTool(
           phase,
           profile: reviewProfile,
           contextMode,
-          messages: trim.messages.length,
-          omitted: trim.omitted,
+          messages: effectiveOutbound.transcriptMessages ?? trim.messages.length,
+          omitted: effectiveOutbound.omittedMessages ?? trim.omitted,
           images: images.length,
           bytes: Buffer.byteLength(payloadText, 'utf8'),
           toolResults: conversation.toolResultCount,
@@ -611,7 +618,7 @@ export function createTool(
           reviewProfile,
           advisorMode,
           imageCount: images.length,
-          rebuildForCapacity: fallbackCapacity => prepareOutbound(conversation.messages, snapshot, fallbackCapacity),
+          rebuildForCapacity: fallbackCapacity => prepareOutbound(conversation, snapshot, fallbackCapacity, true),
         })
 
         if (config.confirmBeforeSend || batchPlan?.feasible === true) runtime.notePrompt(turnKey)
@@ -629,6 +636,7 @@ export function createTool(
           readRoute,
           activity,
           replanForRoute,
+          advisorSessionId: `${sessionId}:advisor`,
           confirmNotice: batchConfirmNotice,
           // 物理派发的同步预占：并发名额 + 预算额度一次占住（每次派发各一条）；
           // 预占 TTL 与请求超时对齐，并在流式传输中按事件续期。
@@ -645,7 +653,7 @@ export function createTool(
           settleReservation: handle => { runtime.settleDispatch?.(handle) },
           rebuild: async activeSignal => {
             const fresh = await loadSnapshot(agent.session, activeSignal, config.maxEvents)
-            const freshOutbound = prepareOutbound(buildConversation(fresh.events).messages, fresh, primaryCapacity)
+            const freshOutbound = prepareOutbound(buildConversation(fresh.events), fresh, primaryCapacity)
             if (!batchPlan || freshOutbound.blocked) return freshOutbound
             const freshPlan = planMultiBatchReview({
               sanitizedMessages: freshOutbound.sanitizedMessages,

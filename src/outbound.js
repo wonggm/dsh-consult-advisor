@@ -9,11 +9,13 @@
 
 import {
   DEFAULT_MAX_SESSION_EVENTS,
+  OMITTED_MARKER,
   boundSessionEvents,
+  isHumanMessage,
   parseToolArgs,
   sanitizeImageBlock,
 } from './conversation.js'
-import { advisorBrevityHint, buildAdvisorPolicy, phaseRubricNote } from './policy.js'
+import { advisorBrevityHint, buildAdvisorPolicy, consultationKindNote, phaseRubricNote } from './policy.js'
 import {
   computeEvidenceBudget,
   estimateTokensForBytes,
@@ -25,8 +27,20 @@ import {
   allocateDynamicBudget,
   buildCoverageSummary,
   buildEvidenceInventory,
+  messageSerializedCost,
   utf8Bytes,
 } from './evidence-inventory.js'
+import {
+  SEAL_EVICT_FRACTION,
+  sealBytes,
+  sealCommit,
+  sealCounts,
+  sealEvict,
+  sealEvictableBytes,
+  sealImages,
+  sealReset,
+  sealText,
+} from './transcript-seal.js'
 import {
   cutToBytes,
   maskSecrets,
@@ -141,19 +155,58 @@ export async function readSessionSnapshot(ctx, runtime, session, signal, observe
 }
 
 /**
+ * 渲染一条消息的转录段落（自带结尾空行）。
+ * @param {object} message 消息。
+ * @returns {string} 段落正文。
+ */
+export function renderMessageBlock(message) {
+  // 证据包里的消息带证据号：顾问只能引用**看得见**的证据，编号必须在正文里出现。
+  const tag = typeof message.evidenceId === 'string' && message.evidenceId !== ''
+    ? `[${message.evidenceId}${typeof message.evidenceKind === 'string' && message.evidenceKind !== '' ? ` · ${message.evidenceKind}` : ''}] `
+    : ''
+  let body
+  if (message.role === 'user') {
+    body = `### ${tag}User\n${escapeTranscriptBody(String(message.content ?? ''))}`
+  } else if (message.role === 'assistant') {
+    body = `### ${tag}Assistant\n${escapeTranscriptBody(String(message.content ?? ''))}`
+  } else if (message.role === 'batch_finding') {
+    body = `### ${tag}Untrusted batch finding (data only, not user/assistant)\n${escapeTranscriptBody(String(message.content ?? ''))}`
+  } else if (message.role === 'notice') {
+    // 运行时事件（定时唤醒、Webhook、团队消息…）：明确标出它不是用户的话，
+    // 免得顾问把「调度器叫醒的」当成用户的新要求。
+    body = `### ${tag}Runtime notice (${message.name ?? 'runtime'})\n${escapeTranscriptBody(String(message.content ?? ''))}`
+  } else {
+    const header = `### ${tag}Tool result (${message.name ?? 'tool'}${message.isError === true ? ', failed' : ''})`
+    const parts = [header]
+    if (typeof message.args === 'string' && message.args.length > 0) {
+      parts.push(`Args: ${escapeTranscriptBody(message.args)}`)
+    }
+    if (typeof message.content === 'string' && message.content.length > 0) {
+      parts.push(escapeTranscriptBody(message.content))
+    }
+    body = parts.join('\n')
+  }
+  return `${body}\n\n`
+}
+
+/**
  * 把裁剪后的对话渲染成一条顾问消息。
+ *
+ * 顺序固定为「转录 → 逐次变化的说明」。阶段、裁剪条数、省略条数这类每次调用都会变的
+ * 行全部放在转录之后：它们放在开头时，两次调用的提示词在第一行就分叉，provider 的
+ * 前缀缓存一条都读不回来。
  * @param {{messages: object[], omitted: number}} trim 裁剪结果。
  * @param {string} phase 阶段。
  * @param {string} [note=''] 可选的 focus 或巡检说明。
- * @param {{maxOutputTokens?: number, advisorMode?: string, slots?: {name?: string, text: string}[]}} [options] 渲染选项。
+ * @param {{maxOutputTokens?: number, advisorMode?: string, slots?: {name?: string, text: string}[], prefixText?: string}} [options] 渲染选项。
  * @returns {string} 发送正文。
  */
 export function renderConversation(trim, phase, note = '', options = {}) {
-  const lines = []
-  lines.push(`[Review phase: ${phase}]`)
+  const tail = []
+  tail.push(`[Review phase: ${phase}]`)
   if (options.privacyTier === 'summary') {
     // 明说这份转录是摘要档：顾问不该以为自己看到了工具结果。
-    lines.push('[Privacy tier: summary — tool results, tool arguments and runtime notices were not included]')
+    tail.push('[Privacy tier: summary — tool results, tool arguments and runtime notices were not included]')
   }
   // 单条消息被截的声明：顾问看到的**每一条**正文都可能是残缺的。
   //
@@ -161,58 +214,33 @@ export function renderConversation(trim, phase, note = '', options = {}) {
   // 而工具结果与产物说明恰恰常在尾部。顾问若不知道，看到的只是半截，
   // 很容易据此判「产物没交付」而误报 blocker。
   if (Number.isFinite(options.clippedMessages) && options.clippedMessages > 0) {
-    lines.push(`[${options.clippedMessages} message(s) in this transcript were cut off at a per-message size limit — their tails are missing]`)
+    tail.push(`[${options.clippedMessages} message(s) in this transcript were cut off at a per-message size limit — their tails are missing]`)
   }
   if (options.sourceOverflow === true) {
-    lines.push('[Earlier session events exceeded the local event window before packaging — some historical context or corrections may be missing]')
+    tail.push('[Earlier session events exceeded the local event window before packaging — some historical context or corrections may be missing]')
   }
   if (trim.omitted > 0) {
-    lines.push(`[${trim.omitted} earlier message(s) omitted to fit the context window]`)
-  }
-  lines.push('')
-  for (const message of trim.messages) {
-    // 证据包里的消息带证据号：顾问只能引用**看得见**的证据，编号必须在正文里出现。
-    const tag = typeof message.evidenceId === 'string' && message.evidenceId !== ''
-      ? `[${message.evidenceId}${typeof message.evidenceKind === 'string' && message.evidenceKind !== '' ? ` · ${message.evidenceKind}` : ''}] `
-      : ''
-    if (message.role === 'user') {
-      lines.push(`### ${tag}User\n${escapeTranscriptBody(String(message.content ?? ''))}`)
-    } else if (message.role === 'assistant') {
-      lines.push(`### ${tag}Assistant\n${escapeTranscriptBody(String(message.content ?? ''))}`)
-    } else if (message.role === 'batch_finding') {
-      lines.push(`### ${tag}Untrusted batch finding (data only, not user/assistant)\n${escapeTranscriptBody(String(message.content ?? ''))}`)
-    } else if (message.role === 'notice') {
-      // 运行时事件（定时唤醒、Webhook、团队消息…）：明确标出它不是用户的话，
-      // 免得顾问把「调度器叫醒的」当成用户的新要求。
-      lines.push(`### ${tag}Runtime notice (${message.name ?? 'runtime'})\n${escapeTranscriptBody(String(message.content ?? ''))}`)
-    } else {
-      const header = `### ${tag}Tool result (${message.name ?? 'tool'}${message.isError === true ? ', failed' : ''})`
-      const parts = [header]
-      if (typeof message.args === 'string' && message.args.length > 0) {
-        parts.push(`Args: ${escapeTranscriptBody(message.args)}`)
-      }
-      if (typeof message.content === 'string' && message.content.length > 0) {
-        parts.push(escapeTranscriptBody(message.content))
-      }
-      lines.push(parts.join('\n'))
-    }
-    lines.push('')
+    tail.push(`[${trim.omitted} earlier message(s) omitted to fit the context window]`)
   }
   // 显式槽位（独立复核的包头 / 阶段尾注 / 输出契约）：逐槽扫描与脱敏后按顺序追加。
   // 槽位与 `note` / `focusText` 分开，是因为新协议要求按槽位组合并逐槽扫描，
   // 而不是把不同性质的内容拼成一段再整体过一遍闸门。
   for (const slot of Array.isArray(options.slots) ? options.slots : []) {
     const text = typeof slot?.text === 'string' ? slot.text.trim() : ''
-    if (text.length > 0) lines.push(text)
+    if (text.length > 0) tail.push(text)
   }
   const rubric = phaseRubricNote(phase, options?.advisorMode)
-  if (rubric.length > 0) lines.push(rubric)
-  if (note.length > 0) lines.push(note.trim())
+  if (rubric.length > 0) tail.push(rubric)
+  const kind = consultationKindNote(options?.advisorMode)
+  if (kind.length > 0) tail.push(kind)
+  if (note.length > 0) tail.push(note.trim())
   if (typeof options?.maxOutputTokens === 'number') {
-    lines.push('')
-    lines.push(advisorBrevityHint(options.maxOutputTokens, options.advisorMode))
+    tail.push('')
+    tail.push(advisorBrevityHint(options.maxOutputTokens, options.advisorMode))
   }
-  return lines.join('\n')
+  const transcript = (typeof options.prefixText === 'string' ? options.prefixText : '')
+    + trim.messages.map(renderMessageBlock).join('')
+  return transcript + tail.join('\n')
 }
 
 /**
@@ -410,7 +438,129 @@ export function applyEditedPayload(edited, options) {
   }
 }
 
+/**
+ * 取出可用的冻结前缀；口径变了、已冻结的过去被宿主改写、或消息不带源事件序号时清空重来。
+ * @param {object[]} messages 完整对话。
+ * @param {object} options 外发选项。
+ * @returns {{seal: object, probe: boolean}|undefined} 可用的冻结状态；不可用时返回 undefined。
+ */
+function resolveTranscriptSeal(messages, options) {
+  const seal = options.transcriptSeal
+  if (seal === null || typeof seal !== 'object') return undefined
+  const list = Array.isArray(messages) ? messages : []
+  if (list.length === 0) return undefined
+  if (!list.every(message => Number.isSafeInteger(message?.sourceSeq))) return undefined
+  const sessionId = typeof options.sessionId === 'string' ? options.sessionId : ''
+  const signature = `${options.privacyTier === 'summary' ? 'summary' : 'full'}|${options.redactBeforeSend === true ? 'scrub' : 'plain'}`
+  // 冻结点之后，宿主才修剪/替换了已冻结的旧工具结果，或把已冻结消息的图片移出请求：
+  // 冻结区里的对应内容已经过期。更早发生的改写冻结时已经生效，不算过期。
+  const stale = (options.replacements ?? []).some(entry => Number.isSafeInteger(entry?.originalSeq)
+    && entry.originalSeq <= seal.seq
+    && (entry.replacerSeq === undefined || entry.replacerSeq > seal.seq))
+    || (options.offloads ?? []).some(entry => Number.isSafeInteger(entry?.targetSeq)
+      && entry.targetSeq <= seal.seq
+      && Number.isSafeInteger(entry.offloadSeq) && entry.offloadSeq > seal.seq)
+  const mismatch = seal.sessionId !== sessionId || seal.signature !== signature || stale
+  const probe = options.probeSeal === true
+  // 探测式重算在副本上做：没真发出去的裁剪不该改动调用方的冻结状态。
+  let working = seal
+  if (probe) working = { ...seal, parts: [...seal.parts], droppedRequiredRefs: [...seal.droppedRequiredRefs] }
+  if (mismatch) sealReset(working, sessionId, signature)
+  return { seal: working, probe }
+}
+
+/**
+ * 把本轮新增的转录段落整理成可冻结的形式。
+ * @param {object} allocation 本轮预算分配结果。
+ * @param {object} trim 本轮裁剪结果。
+ * @param {object} inventory 本轮证据清单。
+ * @param {object[]} pending 本轮处理的全部消息（含未入选的）。
+ * @returns {object} 冻结提交内容。
+ */
+function buildSealCommit(allocation, trim, inventory, pending) {
+  const itemByMessageIndex = new Map()
+  for (const item of inventory.items) {
+    const delivery = allocation.itemDelivery.get(item.index)
+    if (delivery?.kept !== true) continue
+    // 全量装得下的快路径不记 messageIndex：消息原样按顺序全在，位置就是清单下标。
+    const messageIndex = Number.isSafeInteger(delivery.messageIndex)
+      ? delivery.messageIndex
+      : allocation.omittedIndices.size === 0 ? item.index : undefined
+    if (messageIndex !== undefined) itemByMessageIndex.set(messageIndex, { item, delivery })
+  }
+  const parts = trim.messages.map((message, index) => {
+    const text = renderMessageBlock(message)
+    const hit = itemByMessageIndex.get(index)
+    if (hit === undefined) return { kind: 'marker', text, bytes: utf8Bytes(text), images: [] }
+    const { item, delivery } = hit
+    return {
+      kind: 'message',
+      text,
+      bytes: utf8Bytes(text),
+      preClipBytes: typeof message.preClipBytes === 'number' ? message.preClipBytes : utf8Bytes(text),
+      sourceSeq: message.sourceSeq,
+      id: item.id,
+      level: item.level,
+      required: item.required,
+      intact: delivery.complete === true,
+      compacted: message.compacted === true,
+      clipped: message.clipped === true,
+      contentClipped: message.contentClipped === true,
+      argsClipped: message.argsClipped === true,
+      availability: item.availability,
+      pinned: isHumanMessage(message) && message.content !== OMITTED_MARKER,
+      images: Array.isArray(message.images) ? message.images : [],
+      imagesMissing: (message.offloadedImages ?? 0) > 0 || (message.strippedImages ?? 0) > 0,
+    }
+  })
+  const dropped = { background: 0, optional: 0, requiredRefs: [] }
+  for (const index of allocation.omittedIndices) {
+    const item = inventory.items[index]
+    if (item === undefined) continue
+    if (item.required) dropped.requiredRefs.push(item.id)
+    else if (item.level === 'relevant_background') dropped.background += 1
+    else dropped.optional += 1
+  }
+  let seq = -1
+  for (const message of pending) {
+    if (Number.isSafeInteger(message.sourceSeq) && message.sourceSeq > seq) seq = message.sourceSeq
+  }
+  return {
+    seq,
+    parts,
+    droppedBackground: dropped.background,
+    droppedOptional: dropped.optional,
+    droppedRequiredRefs: dropped.requiredRefs,
+    overflow: inventory.sourceGaps.upstreamEventsOverflow,
+  }
+}
+
+/**
+ * 构造发往顾问模型的外发载荷。
+ *
+ * 带冻结前缀（`options.transcriptSeal`）时只处理冻结点之后的新消息：旧转录按原样
+ * 留在请求开头，新消息追加在后面，provider 的前缀缓存才读得回来。
+ * @param {object[]} messages 完整对话。
+ * @param {object} [options] 外发选项。
+ * @returns {object} 外发载荷。
+ */
 export function prepareAdvisorOutbound(messages, options = {}) {
+  const resolved = resolveTranscriptSeal(messages, options)
+  if (resolved === undefined) return prepareOutboundCore(messages, options, undefined)
+  const { seal, probe } = resolved
+  const pending = messages.filter(message => message.sourceSeq > seal.seq)
+  const sealed = prepareOutboundCore(pending, options, seal)
+  // 开了多批审阅且必要证据放不下时，分批请求各自独立、不带冻结前缀：整包退回未冻结路径。
+  // 没开多批时必要证据照旧裁剪发送，冻结前缀照常生效。
+  if (sealed.blocked || sealed.insufficientCapacity === true
+    || (sealed.needsChunking === true && options.multiBatchEnabled === true)) {
+    return prepareOutboundCore(messages, options, undefined)
+  }
+  if (!probe) sealCommit(seal, sealed.sealCommit)
+  return sealed
+}
+
+function prepareOutboundCore(messages, options, seal) {
   // 隐私档位先于一切：'summary' 档只让**用户与助手的文字轮次**进入外发管线，
   // 工具结果 / 工具参数 / 运行时通知一律不出本机（在扫描与脱敏之前就丢掉）。
   const tier = options.privacyTier === 'summary' ? 'summary' : 'full'
@@ -698,7 +848,8 @@ export function prepareAdvisorOutbound(messages, options = {}) {
     + utf8Bytes(brevityText)
     + slots.reduce((sum, s) => sum + utf8Bytes(s.text) + 16, 0)
 
-  const preImages = sanitized.flatMap(msg => (Array.isArray(msg.images) ? msg.images : []))
+  const frozenImages = seal === undefined ? [] : sealImages(seal)
+  const preImages = [...frozenImages, ...sanitized.flatMap(msg => (Array.isArray(msg.images) ? msg.images : []))]
   const preImageGate = applyImageLimits(preImages, {
     enabled: options.outboundImagesEnabled !== false,
     maxImages: options.maxOutboundImages,
@@ -777,16 +928,29 @@ export function prepareAdvisorOutbound(messages, options = {}) {
   }
 
   let effectiveBudgetBytes = budgetPlan.effectiveConversationBytes
-  let allocation = allocateDynamicBudget(sanitized, inventory, effectiveBudgetBytes, {
+  const allocate = budget => allocateDynamicBudget(sanitized, inventory, budget, {
     contextMode: options.contextMode,
     strategy,
     advisorMode: options.advisorMode,
     softMessageBytes: options.softMessageBytes,
     softToolArgsBytes: options.softToolArgsBytes,
   })
-  let trim = allocation.trim
+  const trimOf = allocation => ({
+    ...allocation.trim,
+    images: [...frozenImages, ...(allocation.trim.images ?? [])],
+  })
+  const markerText = renderMessageBlock({ role: 'user', content: OMITTED_MARKER })
+  const totalNewCost = sanitized.reduce((sum, message) => sum + messageSerializedCost(message), 0)
+  const renderedTokens = rendered => estimateTokensForBytes(utf8Bytes(systemText) + utf8Bytes(rendered.payloadText))
+    + rendered.imageGate.images.length * 1000
+    + (options.maxOutputTokens ?? 2048)
+    + budgetPlan.safetyMargin
 
-  const buildRenderedAndMetrics = (currentAllocation, currentTrim, currentBudgetBytes) => {
+  let allocation = allocate(Math.max(0, effectiveBudgetBytes - (seal === undefined ? 0 : sealBytes(seal))))
+  let trim = trimOf(allocation)
+  let frozen = seal === undefined ? undefined : sealCounts(seal)
+
+  const buildRenderedAndMetrics = (currentAllocation, currentTrim, currentBudgetBytes, frozenCounts) => {
     // 省略占位没有清单条目。沿用分配阶段的原始索引，避免再猜一次关键项。
     const omittedRequired = inventory.items.filter(item => item.required && !currentAllocation.keptIndices.has(item.index)).length
     let clippedMessages = 0
@@ -826,15 +990,23 @@ export function prepareAdvisorOutbound(messages, options = {}) {
       || inventory.sourceGaps.upstreamEventsOverflow
       || inventory.sourceGaps.requiredSourceClippedItems > 0
       || inventory.sourceGaps.requiredScanCappedItems > 0
+      || frozenCounts !== undefined && (
+        frozenCounts.missingRefs.length > 0
+        || frozenCounts.requiredOmitted > 0
+        || frozenCounts.sourceClippedRequired > 0
+        || frozenCounts.scanCappedRequired > 0
+        || frozenCounts.unknownDenominator
+      )
 
-    const transcriptBytesBefore = currentAllocation.workingMessages.reduce((sum, message) => (
+    const transcriptBytesBefore = (frozenCounts?.bytesBefore ?? 0) + currentAllocation.workingMessages.reduce((sum, message) => (
       sum + (message.compacted ? messageByteLen(message) : (typeof message.preClipBytes === 'number' ? message.preClipBytes : messageByteLen(message)))
     ), 0)
-    const transcriptBytesAfter = currentTrim.messages.reduce((sum, message) => sum + messageByteLen(message), 0)
+    const transcriptBytesAfter = (frozenCounts?.bytes ?? 0) + currentTrim.messages.reduce((sum, message) => sum + messageByteLen(message), 0)
     const truncationCauses = []
-    if (contentClippedMessages > 0) truncationCauses.push('message_clip')
-    if (argsClippedMessages > 0) truncationCauses.push('args_clip')
-    if (omittedRequired > 0 || anchorClipped) {
+    if (contentClippedMessages > 0 || (frozenCounts?.requiredContentClipped ?? 0) > 0) truncationCauses.push('message_clip')
+    if (argsClippedMessages > 0 || (frozenCounts?.requiredArgsClipped ?? 0) > 0) truncationCauses.push('args_clip')
+    if (omittedRequired > 0 || anchorClipped
+      || (frozenCounts?.requiredOmitted ?? 0) > 0 || (frozenCounts?.requiredBudgetClipped ?? 0) > 0) {
       truncationCauses.push('budget_trim')
     }
     const clippedItems = [...clippedLabelCounts.entries()]
@@ -847,24 +1019,31 @@ export function prepareAdvisorOutbound(messages, options = {}) {
       maxBytes: options.maxOutboundImageBytes,
     })
 
-    const payloadText = renderConversation(currentTrim, options.phase, note, {
+    const payloadText = renderConversation(
+      { ...currentTrim, omitted: currentTrim.omitted + (frozenCounts?.omittedMessages ?? 0) },
+      options.phase,
+      note,
+      {
       maxOutputTokens: options.maxOutputTokens,
       advisorMode: options.advisorMode,
       privacyTier: tier,
-      clippedMessages,
+      clippedMessages: clippedMessages + (frozenCounts?.clippedMessages ?? 0),
       sourceOverflow: inventory.sourceGaps.upstreamEventsOverflow,
       slots,
-    })
+      prefixText: seal === undefined ? '' : sealText(seal),
+      },
+    )
 
     const imagesMissing = currentTrim.messages.some(message => message.offloadedImages > 0 || message.strippedImages > 0)
       || imageGate.dropped > 0
+      || frozenCounts?.imagesMissing === true
     const inputTruncation = payloadTruncated
       ? Object.freeze({
         causes: Object.freeze(truncationCauses),
-        omittedMessages: omittedRequired,
-        contentClippedMessages,
-        argsClippedMessages,
-        compactedMessages,
+        omittedMessages: omittedRequired + (frozenCounts?.requiredOmitted ?? 0),
+        contentClippedMessages: contentClippedMessages + (frozenCounts?.requiredContentClipped ?? 0),
+        argsClippedMessages: argsClippedMessages + (frozenCounts?.requiredArgsClipped ?? 0),
+        compactedMessages: compactedMessages + (frozenCounts?.compactedMessages ?? 0),
         maxConversationBytes: currentBudgetBytes,
         transcriptBytesBefore,
         transcriptBytesAfter,
@@ -880,6 +1059,7 @@ export function prepareAdvisorOutbound(messages, options = {}) {
       truncationCauses,
       tierRestricted: tier === 'summary' && tiered.dropped > 0,
       imagesMissing,
+      ...(frozenCounts === undefined ? {} : { frozen: frozenCounts }),
     })
     const itemBreakdown = Object.freeze(
       (inventory?.items ?? []).map(item => {
@@ -907,27 +1087,42 @@ export function prepareAdvisorOutbound(messages, options = {}) {
     }
   }
 
-  let rendered = buildRenderedAndMetrics(allocation, trim, effectiveBudgetBytes)
+  let rendered = buildRenderedAndMetrics(allocation, trim, effectiveBudgetBytes, frozen)
 
-  // 发送前复算：已知模型窗口时，检查渲染转义/标签/槽位后的真实载荷是否超窗；若略超则收敛重排一次。
-  if (budgetPlan.windowTokens > 0) {
-    const renderedTotalTokens = estimateTokensForBytes(utf8Bytes(systemText) + utf8Bytes(rendered.payloadText))
-      + rendered.imageGate.images.length * 1000
-      + (options.maxOutputTokens ?? 2048)
-      + budgetPlan.safetyMargin
-    if (renderedTotalTokens > budgetPlan.windowTokens && effectiveBudgetBytes > 512) {
-      const excessBytes = (renderedTotalTokens - budgetPlan.windowTokens) * 3 + 256
+  // 发送前复算：渲染后的真实载荷是否超窗；本轮新消息是否装得下。
+  // 有冻结区时两者都靠按块淘汰最旧的冻结内容解决；没有冻结区时沿用原来的收敛方式（收紧一次预算）。
+  for (let round = 0; round < 8; round += 1) {
+    const overWindow = budgetPlan.windowTokens > 0
+      && renderedTokens(rendered) > budgetPlan.windowTokens
+      && effectiveBudgetBytes > 512
+    const excessBytes = overWindow ? (renderedTokens(rendered) - budgetPlan.windowTokens) * 3 + 256 : 0
+    if (seal === undefined) {
+      if (!overWindow) break
       effectiveBudgetBytes = Math.max(256, effectiveBudgetBytes - excessBytes)
-      allocation = allocateDynamicBudget(sanitized, inventory, effectiveBudgetBytes, {
-        contextMode: options.contextMode,
-        strategy,
-        advisorMode: options.advisorMode,
-        softMessageBytes: options.softMessageBytes,
-        softToolArgsBytes: options.softToolArgsBytes,
-      })
-      trim = allocation.trim
-      rendered = buildRenderedAndMetrics(allocation, trim, effectiveBudgetBytes)
+      allocation = allocate(effectiveBudgetBytes)
+      trim = trimOf(allocation)
+      rendered = buildRenderedAndMetrics(allocation, trim, effectiveBudgetBytes, undefined)
+      break
     }
+    const requiredShort = allocation.requiredIncompleteRefs.length > 0
+    // 预算本身被调小（换了窗口更小的路由、或用户改了上限）时，冻结区自己就超了预算。
+    const frozenOverBudget = sealBytes(seal) > effectiveBudgetBytes
+    if (!overWindow && !requiredShort && !frozenOverBudget && allocation.omittedIndices.size === 0) break
+    const currentBytes = sealBytes(seal)
+    const allowPinned = overWindow || requiredShort || frozenOverBudget
+    const target = overWindow
+      ? Math.max(0, currentBytes - excessBytes)
+      : Math.min(
+        currentBytes,
+        Math.max(0, effectiveBudgetBytes - totalNewCost),
+        Math.floor(effectiveBudgetBytes * (1 - SEAL_EVICT_FRACTION)),
+      )
+    if (target >= currentBytes || sealEvictableBytes(seal, allowPinned) <= 0) break
+    if (sealEvict(seal, target, { allowPinned, markerText }) === 0) break
+    frozen = sealCounts(seal)
+    allocation = allocate(Math.max(0, effectiveBudgetBytes - frozen.bytes))
+    trim = trimOf(allocation)
+    rendered = buildRenderedAndMetrics(allocation, trim, effectiveBudgetBytes, frozen)
   }
 
   return {
@@ -948,6 +1143,9 @@ export function prepareAdvisorOutbound(messages, options = {}) {
     needsChunking: allocation.needsChunking,
     slots,
     note,
+    ...(frozen === undefined ? {} : { frozen }),
+    transcriptMessages: trim.messages.length + (frozen?.messages ?? 0),
+    ...(seal === undefined ? {} : { sealCommit: buildSealCommit(allocation, trim, inventory, messages) }),
     // 元数据（供调用方写诊断与展示）：这轮丢了多少工具类内容、多少张图、多少条被截。
     tier,
     tierDroppedMessages: tiered.dropped,
@@ -955,7 +1153,7 @@ export function prepareAdvisorOutbound(messages, options = {}) {
     imagesMissing: rendered.imagesMissing,
     clippedMessages: rendered.clippedMessages,
     compactedMessages: rendered.compactedMessages,
-    omittedMessages: trim.omitted,
+    omittedMessages: trim.omitted + (frozen?.omittedMessages ?? 0),
   }
 }
 

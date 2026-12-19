@@ -374,13 +374,17 @@ function isPartialSilentNoticeText(text) {
  * 顺序与角色对齐宿主真实历史：用户消息、助手正文、工具调用参数与工具结果。
  * 推理、系统提示、压缩摘要不进入对话。
  * @param {readonly {type: string, seq: number, data: any}[]} events 会话事件（按 seq 递增）。
- * @returns {{messages: object[], userMessages: string[], toolResultCount: number}} 重建结果。
+ * @returns {{messages: object[], userMessages: string[], toolResultCount: number, replacements: {originalSeq: number, replacerSeq?: number}[], offloads: {targetSeq: number, offloadSeq: number}[]}} 重建结果。
  */
 export function buildConversation(events) {
   const messages = []
   const userMessages = []
   let toolResultCount = 0
-  if (!Array.isArray(events)) return { messages, userMessages, toolResultCount }
+  // 宿主改写旧内容的记录：谁被哪条更晚的事件替换、哪条消息的图片被哪条事件移出。
+  // 调用方据此判断已冻结的转录是否过期（只看冻结点之后才发生的改写）。
+  const replacements = []
+  const offloads = []
+  if (!Array.isArray(events)) return { messages, userMessages, toolResultCount, replacements, offloads }
 
   // 工具调用名与调用参数按 callId 索引，配对到对应的 tool/result；
   // 同时识别 DSH compaction/prune 与 surfaceOp.replace（含 startSeq/endSeq 与 range.fromSeq/toSeq）
@@ -389,6 +393,7 @@ export function buildConversation(events) {
   const shadowedSeqs = new Set()
   const shadowedRanges = []
   const replacedToolResultSeqs = new Set()
+  const replacerSeqByOriginal = new Map()
   const replacedRanges = []
   const toolResultEventsByCall = new Map()
   const offloadedImageIndexes = new Map()
@@ -396,6 +401,7 @@ export function buildConversation(events) {
     if (event.type === 'image/offload' && Array.isArray(event.data?.targets)) {
       for (const target of event.data.targets) {
         if (!Number.isSafeInteger(target?.seq) || !Array.isArray(target.imageIndexes)) continue
+        if (Number.isSafeInteger(event.seq)) offloads.push({ targetSeq: target.seq, offloadSeq: event.seq })
         let indexes = offloadedImageIndexes.get(target.seq)
         if (indexes === undefined) {
           indexes = new Set()
@@ -441,7 +447,10 @@ export function buildConversation(events) {
       if (event.surfaceOp !== null && typeof event.surfaceOp === 'object' && event.surfaceOp.op === 'replace') {
         if (Array.isArray(event.sourceEventSeqs)) {
           for (const seq of event.sourceEventSeqs) {
-            if (Number.isSafeInteger(seq)) replacedToolResultSeqs.add(seq)
+            if (Number.isSafeInteger(seq)) {
+              replacedToolResultSeqs.add(seq)
+              if (Number.isSafeInteger(event.seq)) replacerSeqByOriginal.set(seq, event.seq)
+            }
           }
         }
         const range = extractReplaceRange(event.surfaceOp)
@@ -465,6 +474,7 @@ export function buildConversation(events) {
         lastShadowedOrigSeq = seq
       } else if (!isReplace && lastShadowedOrigSeq !== undefined && extractToolResultText(ev).includes(markerTrimmed)) {
         replacedToolResultSeqs.add(lastShadowedOrigSeq)
+        if (Number.isSafeInteger(ev.seq)) replacerSeqByOriginal.set(lastShadowedOrigSeq, ev.seq)
         shadowedReplacementOriginalByEvent.set(ev, lastShadowedOrigSeq)
       }
     }
@@ -494,6 +504,7 @@ export function buildConversation(events) {
           messages.push({
             role: 'tool',
             name: isReview ? 'advisor_review' : 'consult_advisor',
+            sourceSeq: event.seq,
             content: clipped.text,
             ...(clipped.truncated ? { rawContent: text } : {}),
             isError: false,
@@ -507,10 +518,11 @@ export function buildConversation(events) {
         const { text } = splitBlocks(message.content)
         if (text.trim().length === 0) continue
         const clipped = clip(text)
-        messages.push({
-          role: 'notice',
-          name: kind,
-          content: `[runtime notice · ${kind}]\n${clipped.text}`,
+          messages.push({
+            role: 'notice',
+            name: kind,
+            sourceSeq: event.seq,
+            content: `[runtime notice · ${kind}]\n${clipped.text}`,
           ...(clipped.truncated ? { rawContent: `[runtime notice · ${kind}]\n${text}` } : {}),
           isError: false,
         })
@@ -522,6 +534,7 @@ export function buildConversation(events) {
       userMessages.push(clipped.text)
       messages.push({
         role: 'user',
+        sourceSeq: event.seq,
         content: clipped.text,
         ...(clipped.truncated ? { rawContent: text } : {}),
         human: true,
@@ -537,19 +550,27 @@ export function buildConversation(events) {
       const clipped = clip(text)
       messages.push({
         role: 'assistant',
+        sourceSeq: event.seq,
         content: clipped.text,
         ...(clipped.truncated ? { rawContent: text } : {}),
       })
       continue
     }
     if (event.type === 'tool/result') {
-      const replacedByRange = Number.isSafeInteger(event.seq) && replacedRanges.some(r => (
+      const replacedByRange = Number.isSafeInteger(event.seq) && replacedRanges.find(r => (
         r.replacerEvent !== event
         && (!Number.isSafeInteger(r.replacerEvent?.seq) || event.seq < r.replacerEvent.seq)
         && event.seq >= r.start
         && event.seq <= r.end
       ))
-      if ((Number.isSafeInteger(event.seq) && replacedToolResultSeqs.has(event.seq)) || replacedByRange) continue
+      if ((Number.isSafeInteger(event.seq) && replacedToolResultSeqs.has(event.seq)) || replacedByRange) {
+        // 旧结果已被宿主修剪或替换：记下它的 seq，调用方据此判断已冻结的转录是否过期。
+        if (Number.isSafeInteger(event.seq)) {
+          const replacerSeq = replacedByRange ? replacedByRange.replacerEvent?.seq : replacerSeqByOriginal.get(event.seq)
+          replacements.push({ originalSeq: event.seq, ...(Number.isSafeInteger(replacerSeq) ? { replacerSeq } : {}) })
+        }
+        continue
+      }
       const message = event.data?.message
       const callId = message?.source?.callId
       const sourceKind = message?.source?.kind
@@ -577,6 +598,7 @@ export function buildConversation(events) {
       messages.push({
         role: 'tool',
         name,
+        sourceSeq: event.seq,
         ...(args.length > 0 ? { args } : {}),
         ...(argsData !== undefined ? { argsData } : {}),
         ...(rawArgsText !== undefined ? { rawArgsText } : {}),
@@ -594,7 +616,7 @@ export function buildConversation(events) {
       })
     }
   }
-  return { messages, userMessages, toolResultCount }
+  return { messages, userMessages, toolResultCount, replacements, offloads }
 }
 
 function messageCost(message) {
