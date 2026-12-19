@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -10,6 +10,7 @@ import { sanitizeLogEntry } from '../src/decision-log.js'
 import { createInsights } from '../src/insights.js'
 import { prepareAdvisorOutbound } from '../src/outbound.js'
 import { buildAdvisorPolicy, consultationKindNote } from '../src/policy.js'
+import { pluginVersion } from '../src/plugin-version.js'
 import { createTranscriptSeal, sealBytes, sealText } from '../src/transcript-seal.js'
 
 function toolResult(seq, callId, text, extra = {}, eventFields = {}) {
@@ -115,13 +116,14 @@ test('阶段与 focus 变化只改尾部：工具通道的系统提示逐字不�
   assert.equal(consultationKindNote('audit'), '')
 })
 
-test('预算吃紧时按块淘汰最旧的冻结内容：用户消息钉在原位，首条用户消息永远保留', () => {
+test('可选历史放不下时只省略它，不动冻结前缀；随后的小消息照常追加', () => {
   const seal = createTranscriptSeal('s-seal')
   prepareAdvisorOutbound(buildConversation(baseEvents()).messages, outboundOptions(seal))
   const before = sealBytes(seal)
-  assert.ok(before > 20_000)
+  const beforeText = sealText(seal)
+  assert.ok(before > 15_000)
 
-  // 新增的只是可选历史与运行时通知：没有新的必要证据放不下。
+  // 新增的只是可选历史（顾问自己的旧建议）与运行时通知：放不下的省略，不淘汰前缀。
   const second = prepareAdvisorOutbound(
     buildConversation([
       ...baseEvents(),
@@ -130,15 +132,15 @@ test('预算吃紧时按块淘汰最旧的冻结内容：用户消息钉在原�
     ]).messages,
     outboundOptions(seal),
   )
-  assert.ok(seal.evicted > 0, '放不下时必须淘汰最旧的冻结内容')
-  assert.ok(sealBytes(seal) < before)
-  assert.equal(seal.parts[0].pinned, true)
-  assert.ok(seal.parts[0].text.includes('原始任务'))
-  assert.ok(seal.parts.some(part => part.pinned && part.text.includes('补充约束')), '用户消息不因背景压力被淘汰')
-  assert.ok(seal.parts.some(part => part.kind === 'marker' && part.text.includes(OMITTED_MARKER)))
-  assert.ok(second.payloadText.includes('后台作业完成'))
+  assert.equal(seal.evicted, 0, '可选历史放不下不该淘汰前缀')
+  assert.ok(sealText(seal).startsWith(beforeText), '已冻结的开头逐字不变')
+  assert.ok(sealBytes(seal) >= before)
+  assert.equal(second.payloadTruncated, false, '省略的都不是必要证据')
+  assert.ok(!second.payloadText.includes('x'.repeat(100)), '放不下的可选历史不发送')
+  assert.ok(second.payloadText.includes('后台作业完成'), '放得下的新内容照常追加')
+  assert.ok(second.coverage.omittedOptional > 0)
 
-  // 淘汰之后前缀重新稳定：下一次调用只追加。
+  // 前缀原样保留：下一次调用只追加。
   const frozen = sealText(seal)
   const third = prepareAdvisorOutbound(
     buildConversation([
@@ -151,6 +153,36 @@ test('预算吃紧时按块淘汰最旧的冻结内容：用户消息钉在原�
   )
   assert.ok(third.payloadText.startsWith(frozen))
   assert.ok(third.payloadText.slice(frozen.length).startsWith('### Assistant\n第三步完成'))
+  assert.equal(seal.evicted, 0)
+})
+
+test('有冻结前缀时首轮为追加留一截预算；必要证据装不下时仍按整份预算发', () => {
+  const budget = 22_000
+  const withSeal = createTranscriptSeal('s-seal')
+  const sealed = prepareAdvisorOutbound(buildConversation(baseEvents()).messages, outboundOptions(withSeal, { maxConversationBytes: budget }))
+  const unsealed = prepareAdvisorOutbound(buildConversation(baseEvents()).messages, outboundOptions(createTranscriptSeal('s-seal'), {
+    maxConversationBytes: budget,
+    transcriptSeal: undefined,
+  }))
+  const transcriptBytes = text => Buffer.byteLength(text.slice(0, text.indexOf('[Review phase:')))
+  assert.ok(sealBytes(withSeal) <= Math.floor(budget * 0.9))
+  assert.ok(transcriptBytes(sealed.payloadText) < transcriptBytes(unsealed.payloadText), '留白之后首轮转录比装满预算短')
+  assert.equal(sealed.coverage.requiredCovered, sealed.coverage.requiredTotal)
+
+  // 必要证据本身就超过留白后的预算：按整份预算发，必要证据一条不丢。
+  const heavy = [
+    { seq: 1, type: 'turn/start', data: { turn: 1 } },
+    userMessage(2, `原始任务 ${'t'.repeat(12_000)}`),
+    toolCall(3, 'c1', 'pwsh'),
+    toolResult(4, 'c1', `A${'a'.repeat(9_000)}`, { isError: true }),
+    assistantMessage(5, '完成'),
+  ]
+  const heavySeal = createTranscriptSeal('s-seal')
+  const heavyOut = prepareAdvisorOutbound(buildConversation(heavy).messages, outboundOptions(heavySeal, { maxConversationBytes: budget }))
+  assert.equal(heavyOut.coverage.requiredCovered, heavyOut.coverage.requiredTotal)
+  assert.ok(sealBytes(heavySeal) > Math.floor(budget * 0.9), '必要证据优先于留白')
+  assert.ok(heavyOut.payloadText.includes('t'.repeat(1_000)))
+  assert.ok(heavyOut.payloadText.includes('a'.repeat(1_000)))
 })
 
 test('新的必要证据放不下时，最旧的用户消息也让位，首条用户消息仍然保留', () => {
@@ -288,6 +320,25 @@ test('决策日志单列缓存两桶：命中、写入、未缓存输入与输�
   assert.equal(record.cacheWriteTokens, 5)
   assert.equal(record.outputTokens, 5)
   assert.equal(record.advice, undefined)
+})
+
+test('插件版本号按文件修改时间失效：热替换之后不再挂着旧版本号', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'advisor-version-'))
+  const file = join(dir, 'package.json')
+  const write = (version, mtimeMs) => {
+    writeFileSync(file, JSON.stringify({ version }))
+    utimesSync(file, new Date(mtimeMs), new Date(mtimeMs))
+  }
+  write('1.2.3', 1_700_000_000_000)
+  assert.equal(pluginVersion(file), '1.2.3')
+  assert.equal(pluginVersion(file), '1.2.3')
+  write('1.2.4', 1_700_000_001_000)
+  assert.equal(pluginVersion(file), '1.2.4')
+  write('not-a-version', 1_700_000_002_000)
+  assert.equal(pluginVersion(file), 'unknown')
+  assert.equal(pluginVersion(join(dir, 'missing.json')), 'unknown')
+  assert.equal(pluginVersion(), JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version)
+  rmSync(dir, { recursive: true, force: true })
 })
 
 test('顾问请求带自己的会话键，与主模型的请求分开', async () => {

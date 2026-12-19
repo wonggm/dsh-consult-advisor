@@ -32,6 +32,7 @@ import {
 } from './evidence-inventory.js'
 import {
   SEAL_EVICT_FRACTION,
+  SEAL_HEADROOM_FRACTION,
   sealBytes,
   sealCommit,
   sealCounts,
@@ -941,14 +942,22 @@ function prepareOutboundCore(messages, options, seal) {
   })
   const markerText = renderMessageBlock({ role: 'user', content: OMITTED_MARKER })
   const totalNewCost = sanitized.reduce((sum, message) => sum + messageSerializedCost(message), 0)
+  const sealInUse = seal !== undefined
+  const frozenBytesNow = sealInUse ? sealBytes(seal) : 0
+  // 有冻结前缀时给追加留一截预算；没有冻结前缀时沿用整份预算。
+  const appendReserve = sealInUse ? Math.floor(effectiveBudgetBytes * SEAL_HEADROOM_FRACTION) : 0
   const renderedTokens = rendered => estimateTokensForBytes(utf8Bytes(systemText) + utf8Bytes(rendered.payloadText))
     + rendered.imageGate.images.length * 1000
     + (options.maxOutputTokens ?? 2048)
     + budgetPlan.safetyMargin
 
-  let allocation = allocate(Math.max(0, effectiveBudgetBytes - (seal === undefined ? 0 : sealBytes(seal))))
+  let allocation = allocate(Math.max(0, effectiveBudgetBytes - frozenBytesNow - appendReserve))
+  // 必要证据优先于留白：首轮（冻结区为空）装不下必要项时，按整份预算分配。
+  if (sealInUse && frozenBytesNow === 0 && allocation.requiredIncompleteRefs.length > 0) {
+    allocation = allocate(effectiveBudgetBytes)
+  }
   let trim = trimOf(allocation)
-  let frozen = seal === undefined ? undefined : sealCounts(seal)
+  let frozen = sealInUse ? sealCounts(seal) : undefined
 
   const buildRenderedAndMetrics = (currentAllocation, currentTrim, currentBudgetBytes, frozenCounts) => {
     // 省略占位没有清单条目。沿用分配阶段的原始索引，避免再猜一次关键项。
@@ -1106,8 +1115,10 @@ function prepareOutboundCore(messages, options, seal) {
     }
     const requiredShort = allocation.requiredIncompleteRefs.length > 0
     // 预算本身被调小（换了窗口更小的路由、或用户改了上限）时，冻结区自己就超了预算。
+    // 留白只是给追加的余量，不算超预算：必要证据挤到留白里时由 requiredShort 触发淘汰。
     const frozenOverBudget = sealBytes(seal) > effectiveBudgetBytes
-    if (!overWindow && !requiredShort && !frozenOverBudget && allocation.omittedIndices.size === 0) break
+    // 只有必要证据放不下、窗口超限、预算被调小才淘汰前缀；可选历史放不下就继续省略，不动开头。
+    if (!overWindow && !requiredShort && !frozenOverBudget) break
     const currentBytes = sealBytes(seal)
     const allowPinned = overWindow || requiredShort || frozenOverBudget
     const target = overWindow

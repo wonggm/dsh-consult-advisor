@@ -13,6 +13,14 @@
 export const SEAL_EVICT_FRACTION = 0.5
 
 /**
+ * 冻结前缀之外为追加预留的预算比例。
+ *
+ * 第一次调用就装满预算的话，第二次调用只剩一条缝，稍大一点的新消息就得淘汰前缀，
+ * 开头一变缓存又落空。留出这一截，之后的调用只追加。
+ */
+export const SEAL_HEADROOM_FRACTION = 0.1
+
+/**
  * 新建一个空的冻结状态。
  * @param {string} sessionId 会话 id。
  * @returns {object} 冻结状态。
