@@ -1,9 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { requestAdvisor } from '../src/advisor-client.js'
 import { buildConversation, OMITTED_MARKER } from '../src/conversation.js'
 import { sanitizeLogEntry } from '../src/decision-log.js'
+import { createInsights } from '../src/insights.js'
 import { prepareAdvisorOutbound } from '../src/outbound.js'
 import { buildAdvisorPolicy, consultationKindNote } from '../src/policy.js'
 import { createTranscriptSeal, sealBytes, sealText } from '../src/transcript-seal.js'
@@ -242,6 +246,31 @@ test('重建结果带源事件序号，并记录宿主对旧内容的改写', ()
 })
 
 test('决策日志单列缓存两桶：命中、写入、未缓存输入与输出', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'advisor-seal-log-'))
+  const file = join(dir, 'decisions.jsonl')
+  const insights = createInsights({ readConfig: () => ({ decisionLogEnabled: true, decisionLogPath: file }) })
+  insights.record({
+    sessionId: 's-seal',
+    channel: 'tool',
+    status: 'ok',
+    dispatched: true,
+    route: 'p/m',
+    tokens: 100,
+    inputTokens: 60,
+    cacheReadTokens: 30,
+    cacheWriteTokens: 5,
+    outputTokens: 5,
+    advice: '正文不进盘',
+  })
+  const [written] = readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+  assert.equal(written.tokens, 100)
+  assert.equal(written.inputTokens, 60)
+  assert.equal(written.cacheReadTokens, 30)
+  assert.equal(written.cacheWriteTokens, 5)
+  assert.equal(written.outputTokens, 5)
+  assert.equal(written.advice, undefined)
+  rmSync(dir, { recursive: true, force: true })
+
   const record = sanitizeLogEntry({
     kind: 'decision',
     ts: 1,

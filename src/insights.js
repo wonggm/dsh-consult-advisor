@@ -167,6 +167,13 @@ export function createInsights(deps) {
     // 面板把「没报」读成「这次没花钱」。调用方没表态的仍按旧口径记 0。
     const usageUnknown = entry?.usageUnknown === true
     const tokens = usageUnknown ? undefined : (Number.isFinite(entry?.tokens) ? entry.tokens : 0)
+    // 缓存两桶与未缓存输入、输出一起单列：只留合计就看不出下一次调用能省多少。
+    const usageBucket = key => (Number.isFinite(entry?.[key]) && entry[key] >= 0 ? Math.floor(entry[key]) : undefined)
+    const usageBuckets = usageUnknown
+      ? {}
+      : Object.fromEntries(['inputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'outputTokens']
+        .map(key => [key, usageBucket(key)])
+        .filter(([, value]) => value !== undefined))
     const status = entry?.status ?? 'unknown'
     // 本进程计数：与 decision-log.dayTotals 同口径——已真实派发的成功与失败均计入，
     // 未派发的早退（dispatched: false 或前置拦截）不计。独立于日志，关掉日志时每日上限依然有效。
@@ -213,6 +220,7 @@ export function createInsights(deps) {
       ...entry?.route === undefined ? {} : { route: entry.route },
       ...Number.isFinite(entry?.durationMs) ? { durationMs: entry.durationMs } : {},
       ...usageUnknown ? { usageUnknown: true } : { tokens },
+      ...usageBuckets,
       adviceHash,
       adviceChars: typeof entry?.advice === 'string' ? entry.advice.length : 0,
       // 严重度门限的元数据：只有计数与固定枚举（decision-log 侧再白名单化一次）。
