@@ -184,6 +184,8 @@ function isUnsupportedImageError(result) {
  * @param {{provider: string, model: string, reasoningEffort?: string, maxTokens: number, payloadText: string, images?: object[], signal: AbortSignal, routeContract?: string, routeTransport?: string, routeSandbox?: boolean, reviewProfile?: string, advisorMode?: string, fallbackRoute?: string}} request 请求参数。
  * @returns {Promise<{status: string, reason?: string, text?: string, usage?: object, observation?: object, imagesOmitted?: boolean, failureKind?: string, failureText?: string, fallbackUsed?: {provider: string, model: string}, fallbackTried?: {provider: string, model: string, reason: string}}>} 调用结果。
  */
+const SEAL_CHUNK_ACK = 'Noted. Continuing with the rest of the transcript.'
+
 export async function requestAdvisor(ctx, request) {
   const activity = request.activity
   activity?.onEvent('route-start')
@@ -519,7 +521,11 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
   }
   // 带冻结前缀时，旧正文按原条消息原样重发，只把新内容追加为一条新消息。
   const messageTexts = Array.isArray(payloadMessages) && payloadMessages.length > 0 ? payloadMessages : [payloadText]
-  const messagesForRequest = messageTexts.map((text, index) => {
+  // 网关按「消息边界」复用缓存：相邻两条 user 消息会被合并，前缀就对不上。
+  // 每段旧正文原样留住，段与段之间插一条逐字相同的短 assistant 回合，前缀才能逐条命中。
+  const messagesForRequest = []
+  messageTexts.forEach((text, index) => {
+    if (index > 0) messagesForRequest.push({ role: 'assistant', content: [{ type: 'text', text: SEAL_CHUNK_ACK }] })
     const content = [{ type: 'text', text }]
     if (index === messageTexts.length - 1 && Array.isArray(images)) {
       for (const image of images) {
@@ -528,7 +534,7 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
         }
       }
     }
-    return { role: 'user', content }
+    messagesForRequest.push({ role: 'user', content })
   })
   const streamAbort = new AbortController()
   const onCallerAbort = () => {
