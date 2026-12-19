@@ -553,7 +553,6 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
       system: request.system ?? buildAdvisorPolicy(reviewProfile, advisorMode),
       messages: messagesForRequest,
       tools: [],
-      purpose: 'advisor',
       ...(typeof advisorSessionId === 'string' && advisorSessionId !== '' ? { sessionId: advisorSessionId } : {}),
       signal: streamAbort.signal,
       // 以下三项只对 antigravity 适配器有意义；其它适配器不传未知字段。

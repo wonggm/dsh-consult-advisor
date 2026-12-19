@@ -75,7 +75,7 @@ test('cli 传输放行，并按调用注入 agyTransport 与观测钩子', async
   assert.equal(input().agyTransport, 'cli')
   assert.equal(typeof input().agyOnEvent, 'function')
   assert.equal(input().agySandbox, undefined)
-  assert.equal(input().purpose, 'advisor')
+  assert.equal(input().purpose, undefined)
   assert.deepEqual(result.observation, {
     events: 2,
     attempts: 1,
