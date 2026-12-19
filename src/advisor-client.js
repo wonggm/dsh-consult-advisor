@@ -552,14 +552,7 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
       ...prepared.config,
       system: request.system ?? buildAdvisorPolicy(reviewProfile, advisorMode),
       messages: messagesForRequest,
-      // 实验：带一条不可调用的占位工具定义，观察是否只有带工具的请求才会复用网关缓存。
-      tools: Array.isArray(payloadMessages) && payloadMessages.length > 0
-        ? [{
-          name: 'advisor_noop',
-          description: 'Not callable. Never call this tool. It has no function; reply with written advice only.',
-          parameters: { type: 'object', properties: {}, additionalProperties: false },
-        }]
-        : [],
+      tools: [],
       ...(typeof advisorSessionId === 'string' && advisorSessionId !== '' ? { sessionId: advisorSessionId } : {}),
       signal: streamAbort.signal,
       // 以下三项只对 antigravity 适配器有意义；其它适配器不传未知字段。
