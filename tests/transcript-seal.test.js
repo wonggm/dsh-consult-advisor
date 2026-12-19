@@ -417,3 +417,35 @@ test('顾问请求带自己的会话键，与主模型的请求分开', async ()
   await requestAdvisor(ctx, base)
   assert.equal(captured[1].sessionId, undefined)
 })
+
+test('相邻转录块之间插入同一条短 assistant 回合：消息前缀逐条相同，assistant 消息带完整的来源字段', async () => {
+  const captured = []
+  const ctx = {
+    get: () => undefined,
+    logger: { info() {}, warn() {}, error() {} },
+    llm: {
+      async prepareCall(config) {
+        return {
+          config: { ...config },
+          async *stream(request) {
+            captured.push(request)
+            yield { type: 'text-delta', index: 0, text: 'NO_CONCERNS' }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+          },
+        }
+      },
+    },
+  }
+  const base = { provider: 'p', model: 'm', maxTokens: 1000, images: [], signal: new AbortController().signal }
+  await requestAdvisor(ctx, { ...base, payloadText: 'part-1', payloadMessages: ['part-1'] })
+  await requestAdvisor(ctx, { ...base, payloadText: 'part-1\n\npart-2', payloadMessages: ['part-1', 'part-2'] })
+  await requestAdvisor(ctx, { ...base, payloadText: 'part-1\n\npart-2\n\npart-3', payloadMessages: ['part-1', 'part-2', 'part-3'] })
+  assert.equal(captured[0].messages.length, 1)
+  assert.deepEqual(captured[1].messages.map(m => m.role), ['user', 'assistant', 'user'])
+  assert.deepEqual(captured[2].messages.map(m => m.role), ['user', 'assistant', 'user', 'assistant', 'user'])
+  const ack = captured[1].messages[1]
+  assert.equal(typeof ack.id, 'string')
+  assert.deepEqual(ack.source, { kind: 'model', provider: 'p', model: 'm' })
+  assert.equal(captured[2].messages[1].content[0].text, ack.content[0].text, '插入的 assistant 回合逐字相同')
+  assert.equal(JSON.stringify(captured[2].messages.slice(0, 3)), JSON.stringify(captured[1].messages), '第二次请求的消息列表必须是第三次请求的开头')
+})
