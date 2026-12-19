@@ -174,7 +174,7 @@ export async function prepareDispatch(ctx, options) {
     reserve, settleReservation, renewReservation, activity,
     ...(typeof replanForRoute === 'function' ? { replanForRoute } : {}),
     system: buildAdvisorPolicy(reviewProfile, advisorMode),
-    // 顾问请求自己的缓存键：与主模型的请求分开，顾问之间互不串（路由支持时生效）。
+    // 顾问请求沿用会话本身的键：同一会话的调用粘在同一个推理节点上（路由按会话键粘性路由时生效）。
     ...(typeof advisorSessionId === 'string' && advisorSessionId !== '' ? { advisorSessionId } : {}),
     routeContract: config.routeContract, routeTransport: config.routeTransport,
     routeSandbox: config.routeSandbox, reasoningEffort: config.reasoningEffort,

@@ -640,7 +640,7 @@ export function createFinalReviewHook(deps) {
           agent, config, readConfig, route: routeInfo, readRoute: () => routeOf(sessionId),
           mainModel, outbound: effectiveOutbound, maxOutputTokens: effectiveMaxOutputTokens, signal: guard.signal, versionCheck: guard.check,
           replanForRoute,
-          advisorSessionId: `${sessionId}:advisor`,
+          advisorSessionId: sessionId,
           // 物理派发的同步预占：并发名额 + 预算额度一次占住（每次派发各一条）；
           // 预占 TTL 与收尾复核超时对齐，并在流式传输中按事件续期。
           reserve: payload => (typeof runtime.reserveDispatch === 'function'

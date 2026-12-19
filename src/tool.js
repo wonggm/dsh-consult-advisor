@@ -636,7 +636,7 @@ export function createTool(
           readRoute,
           activity,
           replanForRoute,
-          advisorSessionId: `${sessionId}:advisor`,
+          advisorSessionId: sessionId,
           confirmNotice: batchConfirmNotice,
           // 物理派发的同步预占：并发名额 + 预算额度一次占住（每次派发各一条）；
           // 预占 TTL 与请求超时对齐，并在流式传输中按事件续期。

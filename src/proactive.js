@@ -358,7 +358,7 @@ export function createProactivePreStep(deps) {
         agent, config, readConfig, route: routeInfo, readRoute: () => routeOf(sessionId),
         mainModel: modelSelection, outbound, maxOutputTokens: effectiveMaxOutputTokens, signal: guard.signal, versionCheck: guard.check,
         replanForRoute,
-        advisorSessionId: `${sessionId}:advisor`,
+        advisorSessionId: sessionId,
         // 巡检确认窗设通道上限：不超过 proactiveTimeoutMs，避免 pre-step 无限阻塞主循环。
         confirmationTimeoutMs: Math.min(
           config.confirmationTimeoutMs ?? 120000,
