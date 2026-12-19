@@ -49,7 +49,7 @@ function makeCtx({ answer, advisorOutput = ADVICE, events = sessionEvents() } = 
           config: { ...config },
           async *stream(input) {
             calls.streamed += 1
-            calls.payload = input.messages[0].content[0].text
+            calls.payload = input.messages.map(message => message.content[0].text).join('\n\n')
             yield { type: 'text-delta', index: 0, text: advisorOutput }
             yield { type: 'finish', reason: { kind: 'stop' } }
           },
@@ -663,7 +663,7 @@ test('minimax 模式下 plan/stuck/pivot 在 user 尾部追加阶段口径，且
   ctx.llm.prepareCall = async config => ({
     config: { ...config },
     async *stream(input) {
-      seen.push({ system: input.system, text: input.messages[0].content[0].text })
+      seen.push({ system: input.system, text: input.messages.map(message => message.content[0].text).join('\n\n') })
       yield { type: 'text-delta', index: 0, text: ADVICE }
       yield { type: 'finish', reason: { kind: 'stop' } }
     },

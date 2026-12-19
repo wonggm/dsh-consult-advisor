@@ -85,6 +85,28 @@ export function sealText(seal) {
 }
 
 /**
+ * 冻结区拆成已经发出去的那几条消息：每条到它自己的末尾说明（`tail` 段）为止。
+ *
+ * 为什么按消息拆：网关的提示缓存以消息为界，原样留住旧消息、每次追加一条新消息，
+ * 下一次请求的开头才逐条相同。返回的每条都是去掉结尾空行后的完整消息正文。
+ * @param {object} seal 冻结状态。
+ * @returns {string[]} 已发送的消息正文。
+ */
+export function sealChunks(seal) {
+  const chunks = []
+  let current = ''
+  for (const part of seal.parts) {
+    current += part.text
+    if (part.kind === 'tail') {
+      chunks.push(current.replace(/\n\n$/, ''))
+      current = ''
+    }
+  }
+  if (current.length > 0) chunks.push(current.replace(/\n\n$/, ''))
+  return chunks
+}
+
+/**
  * 冻结区里仍要随请求发送的图片。
  * @param {object} seal 冻结状态。
  * @returns {object[]} 图片块。

@@ -96,6 +96,19 @@ test('冻结前缀：第二次调用的转录是第一次的延长，逐次变�
   assert.ok(second.payloadText.startsWith(frozen), '第二次的转录必须以第一次的转录开头')
   assert.ok(second.payloadText.slice(frozen.length).startsWith('### Assistant\n第二步完成'))
   assert.equal(second.coverage.requiredCovered, second.coverage.requiredTotal)
+  // 按消息看：第一次只有一条消息，第二次把第一次的整条消息原样放在最前面，新内容单独追加为第二条。
+  assert.deepEqual(first.payloadMessages, [first.payloadText])
+  assert.equal(second.payloadMessages.length, 2)
+  assert.equal(second.payloadMessages[0], first.payloadMessages[0])
+  assert.ok(second.payloadMessages[1].startsWith('### Assistant\n第二步完成'))
+
+  // 没有新内容时重新准备（例如确认之后的复核）逐字重发上一份消息，指纹不变。
+  const rebuilt = prepareAdvisorOutbound(
+    buildConversation([...baseEvents(), assistantMessage(9, '第二步完成')]).messages,
+    outboundOptions(seal, { probeSeal: true }),
+  )
+  assert.equal(rebuilt.payloadText, second.payloadText)
+  assert.deepEqual(rebuilt.payloadMessages, second.payloadMessages)
 })
 
 test('阶段与 focus 变化只改尾部：工具通道的系统提示逐字不变，种类说明在转录之后', () => {

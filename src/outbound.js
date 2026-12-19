@@ -34,6 +34,7 @@ import {
   SEAL_EVICT_FRACTION,
   SEAL_HEADROOM_FRACTION,
   sealBytes,
+  sealChunks,
   sealCommit,
   sealCounts,
   sealEvict,
@@ -1153,6 +1154,24 @@ function prepareOutboundCore(messages, options, seal) {
     rendered = buildRenderedAndMetrics(allocation, trim, effectiveBudgetBytes, frozen)
   }
 
+  let sealExtra = {}
+  if (seal !== undefined) {
+    const prefixText = sealText(seal)
+    const chunks = sealChunks(seal)
+    let deltaText = ''
+    let tailText = ''
+    if (rendered.payloadText.startsWith(prefixText)) {
+      deltaText = rendered.payloadText.slice(prefixText.length)
+      const blocksText = trim.messages.map(renderMessageBlock).join('')
+      tailText = deltaText.slice(blocksText.length)
+    }
+    // 已发送的旧消息原样保留为前面的消息，本次新增内容与末尾说明合成一条新消息追加在最后。
+    sealExtra = {
+      payloadMessages: [...chunks, ...(deltaText.length > 0 ? [deltaText] : [])],
+      sealCommit: buildSealCommit(allocation, trim, inventory, messages, tailText),
+    }
+  }
+
   return {
     blocked: false,
     insufficientCapacity: false,
@@ -1173,12 +1192,7 @@ function prepareOutboundCore(messages, options, seal) {
     note,
     ...(frozen === undefined ? {} : { frozen }),
     transcriptMessages: trim.messages.length + (frozen?.messages ?? 0),
-    ...(seal === undefined ? {} : {
-      sealCommit: buildSealCommit(
-        allocation, trim, inventory, messages,
-        rendered.payloadText.slice(sealText(seal).length + trim.messages.map(renderMessageBlock).join('').length),
-      ),
-    }),
+    ...(seal === undefined ? {} : sealExtra),
     // 元数据（供调用方写诊断与展示）：这轮丢了多少工具类内容、多少张图、多少条被截。
     tier,
     tierDroppedMessages: tiered.dropped,

@@ -739,6 +739,7 @@ export function createTool(
                   onPhysicalDispatch,
                   replanForRoute: undefined,
                   payloadText: batchPayloadText,
+                  payloadMessages: undefined,
                   images: meta.kind === 'chunk' && meta.batchIndex === 0 ? prepared.request.images : Object.freeze([]),
                   signal: requestWindow.signal,
                 })

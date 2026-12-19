@@ -243,6 +243,7 @@ async function requestWithRetry(ctx, request) {
       ...request,
       images: Object.freeze([]),
       payloadText: `${request.payloadText}${textOnlyRetryNote(imageCount)}`,
+      payloadMessages: undefined,
     })
     const blocked = await request.confirmRetry?.(target, `去图重发：本次不附图片（移除 ${imageCount} 张）。`)
     if (blocked) return blocked
@@ -265,6 +266,7 @@ async function requestWithRetry(ctx, request) {
         ...request,
         images: Object.freeze(remaining),
         payloadText: `${request.payloadText}${imageOffloadRetryNote(omitted)}`,
+        payloadMessages: undefined,
       })
       const blocked = await request.confirmRetry?.(target, `图片超出路由上限：移除最早 ${omitted} 张后重发。`)
       if (blocked) return blocked
@@ -285,6 +287,7 @@ async function requestWithRetry(ctx, request) {
       ...request,
       images: Object.freeze([]),
       payloadText: `${request.payloadText}${textOnlyRetryNote(imageCount)}`,
+      payloadMessages: undefined,
     })
     const blocked = await request.confirmRetry?.(target, `去图重发：本次不附图片（移除 ${imageCount} 张）。`)
     if (blocked) return blocked
@@ -324,6 +327,7 @@ async function requestWithRetry(ctx, request) {
         targetFields = {
           ...targetFields,
           payloadText: replanned.payloadText,
+          payloadMessages: Array.isArray(replanned.payloadMessages) ? replanned.payloadMessages : undefined,
           ...(Array.isArray(replanned.images) ? { images: replanned.images } : {}),
           ...(Array.isArray(replanned.deliveredEvidenceIds) ? { deliveredEvidenceIds: replanned.deliveredEvidenceIds } : {}),
           ...(typeof replanned.payloadTruncated === 'boolean' ? { payloadTruncated: replanned.payloadTruncated } : {}),
@@ -469,7 +473,7 @@ async function dispatchOnce(ctx, request) {
 async function dispatchBody(ctx, request, reservationHandle, onUsage) {
   const activity = request.activity
   const {
-    provider, model, reasoningEffort, maxTokens, payloadText, images, signal,
+    provider, model, reasoningEffort, maxTokens, payloadText, payloadMessages, images, signal,
     routeContract, routeTransport, routeSandbox, reviewProfile, advisorMode,
     advisorSessionId,
   } = request
@@ -513,14 +517,19 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
     || (prepared.config?.model !== undefined && prepared.config.model !== model)) {
     return { status: 'stale', reason: 'prepared_route_changed' }
   }
-  const userContent = [{ type: 'text', text: payloadText }]
-  if (Array.isArray(images)) {
-    for (const image of images) {
-      if (image !== null && typeof image === 'object' && image.type === 'image') {
-        userContent.push(image)
+  // 带冻结前缀时，旧正文按原条消息原样重发，只把新内容追加为一条新消息。
+  const messageTexts = Array.isArray(payloadMessages) && payloadMessages.length > 0 ? payloadMessages : [payloadText]
+  const messagesForRequest = messageTexts.map((text, index) => {
+    const content = [{ type: 'text', text }]
+    if (index === messageTexts.length - 1 && Array.isArray(images)) {
+      for (const image of images) {
+        if (image !== null && typeof image === 'object' && image.type === 'image') {
+          content.push(image)
+        }
       }
     }
-  }
+    return { role: 'user', content }
+  })
   const streamAbort = new AbortController()
   const onCallerAbort = () => {
     streamAbort.abort(signal.reason)
@@ -542,7 +551,7 @@ async function dispatchBody(ctx, request, reservationHandle, onUsage) {
     stream = prepared.stream({
       ...prepared.config,
       system: request.system ?? buildAdvisorPolicy(reviewProfile, advisorMode),
-      messages: [{ role: 'user', content: userContent }],
+      messages: messagesForRequest,
       tools: [],
       purpose: 'advisor',
       ...(typeof advisorSessionId === 'string' && advisorSessionId !== '' ? { sessionId: advisorSessionId } : {}),

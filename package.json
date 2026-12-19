@@ -1,6 +1,6 @@
 {
   "name": "dsh-consult-advisor",
-  "version": "0.12.0-rc.5.local-fix.26",
+  "version": "0.12.0-rc.5.local-fix.27",
   "description": "DSH advisor plugin: pair any two models as a main model plus an independent advisor that reads bounded conversation context and only returns written advice.",
   "type": "module",
   "main": "index.js",

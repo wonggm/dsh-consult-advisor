@@ -14,6 +14,7 @@ function snapshot(value) {
 
 const fingerprint = pack => payloadHash(JSON.stringify([
   pack.payloadText,
+  pack.payloadMessages,
   pack.batchPlan && [
     pack.batchPlan.planVersion, pack.batchPlan.plannedBatches, pack.batchPlan.plannedCalls,
     pack.batchPlan.maxRetries, pack.batchPlan.worstCaseDispatches,
@@ -149,7 +150,7 @@ export async function prepareDispatch(ctx, options) {
     if (original === undefined) return
     // 把重试确认指纹严格绑定到本次实际派发的 target（单批 / 综合 / 换路重裁正文），防止预览与实际派发不同源。
     const retryHashOf = t => payloadHash(JSON.stringify([
-      t.provider, t.model, t.system, t.payloadText, t.images,
+      t.provider, t.model, t.system, t.payloadText, t.payloadMessages, t.images,
     ]))
     const approvedHash = retryHashOf(target)
     const answer = await ask(target, target.signal, notice, true, { singleTarget: true })
@@ -182,6 +183,7 @@ export async function prepareDispatch(ctx, options) {
     ...(effectiveMaxCollectedChars !== undefined ? { maxCollectedChars: effectiveMaxCollectedChars } : {}),
     fallbackRoute: config.fallbackRoute,
     payloadText: outbound.payloadText, images: snapshot(outbound.images),
+    ...(Array.isArray(outbound.payloadMessages) ? { payloadMessages: Object.freeze([...outbound.payloadMessages]) } : {}),
     deliveredEvidenceIds,
     payloadTruncated: outbound.payloadTruncated,
     ...(outbound.inputTruncation !== undefined ? { inputTruncation: outbound.inputTruncation } : {}),
@@ -254,6 +256,7 @@ export async function prepareDispatch(ctx, options) {
         ...request,
         ...(editedReplanForRoute !== undefined ? { replanForRoute: editedReplanForRoute } : {}),
         payloadText: edited.text,
+        payloadMessages: undefined,
         deliveredEvidenceIds: undefined,
         payloadTruncated: edited.truncated,
         inputTruncation: editedTruncation,
