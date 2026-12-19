@@ -92,6 +92,7 @@ test('冻结前缀：第二次调用的转录是第一次的延长，逐次变�
     buildConversation([...baseEvents(), assistantMessage(9, '第二步完成')]).messages,
     outboundOptions(seal),
   )
+  assert.ok(second.payloadText.startsWith(first.payloadText), '第二次的完整提示词必须以第一次的提示词开头')
   assert.ok(second.payloadText.startsWith(frozen), '第二次的转录必须以第一次的转录开头')
   assert.ok(second.payloadText.slice(frozen.length).startsWith('### Assistant\n第二步完成'))
   assert.equal(second.coverage.requiredCovered, second.coverage.requiredTotal)

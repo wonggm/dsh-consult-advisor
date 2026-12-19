@@ -1,9 +1,10 @@
 /**
- * 冻结前缀：把已经发给顾问的转录正文按原样留住，下一次只追加更新的消息。
+ * 冻结前缀：把已经发给顾问的整段正文（转录加末尾说明）按原样留住，下一次只追加。
  *
  * 为什么需要：provider 的提示缓存按「提示词开头相同的部分」复用。转录每轮重新挑选、
  * 重新裁剪时，开头第一条消息就会变，命中为零。冻结之后，下一次请求的转录是上一次
- * 转录的延长，开头逐字相同。
+ * 整份提示词的延长，开头逐字相同。上一次调用末尾的阶段与 focus 说明也原样留在原处，
+ * 这样「上一份提示词是这一份的前缀」对整条前缀缓存也成立，而不只是对转录部分成立。
  *
  * 状态是纯数据，由运行时按会话持有；本模块只做纯函数变换，不读会话、不发请求。
  * 淘汰按块进行：一次至少腾出预算的一半，否则每次调用都要挪动开头，缓存同样命中不了。
@@ -165,7 +166,7 @@ export function sealEvictableBytes(seal, allowPinned) {
   let bytes = 0
   let anchorSeen = false
   for (const part of seal.parts) {
-    if (part.kind !== 'message') continue
+    if (part.kind !== 'message' && part.kind !== 'tail') continue
     const isAnchor = part.pinned && !anchorSeen
     if (part.pinned) anchorSeen = true
     if (part.pinned && (isAnchor || !allowPinned)) continue
@@ -199,6 +200,7 @@ export function sealEvict(seal, targetBytes, options = {}) {
   const kept = []
   let anchorSeen = false
   let dropped = 0
+  let removed = 0
   let gap = false
   const pushMarker = () => {
     if (kept.length > 0 && kept[kept.length - 1].kind === 'marker') return
@@ -220,15 +222,18 @@ export function sealEvict(seal, targetBytes, options = {}) {
       continue
     }
     bytes -= part.bytes
-    dropped += 1
-    if (part.required) seal.evictedRequired += 1
+    removed += 1
+    if (part.kind === 'message') {
+      dropped += 1
+      if (part.required) seal.evictedRequired += 1
+    }
     gap = true
   }
   if (gap) pushMarker()
-  if (dropped === 0) return 0
+  if (removed === 0) return 0
   seal.parts = kept
   seal.evicted += dropped
-  return dropped
+  return removed
 }
 
 /**

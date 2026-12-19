@@ -476,9 +476,10 @@ function resolveTranscriptSeal(messages, options) {
  * @param {object} trim 本轮裁剪结果。
  * @param {object} inventory 本轮证据清单。
  * @param {object[]} pending 本轮处理的全部消息（含未入选的）。
+ * @param {string} tailText 本轮载荷末尾的说明（阶段、种类、focus、字数提醒等），不含结尾空行。
  * @returns {object} 冻结提交内容。
  */
-function buildSealCommit(allocation, trim, inventory, pending) {
+function buildSealCommit(allocation, trim, inventory, pending, tailText) {
   const itemByMessageIndex = new Map()
   for (const item of inventory.items) {
     const delivery = allocation.itemDelivery.get(item.index)
@@ -521,6 +522,11 @@ function buildSealCommit(allocation, trim, inventory, pending) {
     if (item.required) dropped.requiredRefs.push(item.id)
     else if (item.level === 'relevant_background') dropped.background += 1
     else dropped.optional += 1
+  }
+  // 把本轮完整的提示词开头（转录加末尾说明）原样留住：下一次请求就是这一份的延长。
+  if (typeof tailText === 'string' && tailText.length > 0) {
+    const text = `${tailText}\n\n`
+    parts.push({ kind: 'tail', text, bytes: utf8Bytes(text), images: [] })
   }
   let seq = -1
   for (const message of pending) {
@@ -1029,7 +1035,7 @@ function prepareOutboundCore(messages, options, seal) {
       maxBytes: options.maxOutboundImageBytes,
     })
 
-    const payloadText = renderConversation(
+    let payloadText = renderConversation(
       { ...currentTrim, omitted: currentTrim.omitted + (frozenCounts?.omittedMessages ?? 0) },
       options.phase,
       note,
@@ -1043,6 +1049,16 @@ function prepareOutboundCore(messages, options, seal) {
       prefixText: seal === undefined ? '' : sealText(seal),
       },
     )
+    // 没有新内容、末尾说明也没变（例如确认之后重新核对同一份请求）：
+    // 原样重发上一份提示词即可，不该在它后面再叠一遍相同的说明。
+    if (seal !== undefined && currentTrim.messages.length === 0) {
+      const sealedPrefix = sealText(seal)
+      const tailText = payloadText.slice(sealedPrefix.length)
+      const last = [...seal.parts].reverse().find(part => part.kind === 'tail')
+      if (last !== undefined && last.text === `${tailText}\n\n`) {
+        payloadText = sealedPrefix.replace(/\n\n$/, '')
+      }
+    }
 
     const imagesMissing = currentTrim.messages.some(message => message.offloadedImages > 0 || message.strippedImages > 0)
       || imageGate.dropped > 0
@@ -1157,7 +1173,12 @@ function prepareOutboundCore(messages, options, seal) {
     note,
     ...(frozen === undefined ? {} : { frozen }),
     transcriptMessages: trim.messages.length + (frozen?.messages ?? 0),
-    ...(seal === undefined ? {} : { sealCommit: buildSealCommit(allocation, trim, inventory, messages) }),
+    ...(seal === undefined ? {} : {
+      sealCommit: buildSealCommit(
+        allocation, trim, inventory, messages,
+        rendered.payloadText.slice(sealText(seal).length + trim.messages.map(renderMessageBlock).join('').length),
+      ),
+    }),
     // 元数据（供调用方写诊断与展示）：这轮丢了多少工具类内容、多少张图、多少条被截。
     tier,
     tierDroppedMessages: tiered.dropped,

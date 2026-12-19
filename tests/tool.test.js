@@ -114,10 +114,14 @@ test('focus 在上限内逐字保留附注和转录前缀，包括旧切点、�
   const short = '简短问题'
   await tool.execute({ focus: short }, exec())
   const baseline = ctx.calls.payload
+  const baselineTail = baseline.slice(baseline.indexOf('[Review phase:'))
+  assert.ok(baselineTail.includes(short))
   for (const focus of ['问'.repeat(499) + '📎B', '题'.repeat(1276) + '(b)', '🔍'.repeat(2048)]) {
     const result = await tool.execute({ focus: `  ${focus}\n` }, exec())
     assert.equal(result.status, 'ok')
-    assert.ok(ctx.calls.payload === baseline.replace(short, focus), `附注未完整保留：${[...focus].length} 码点`)
+    // 已发出的正文原样留在开头，本次 focus 完整出现在末尾的说明里。
+    assert.ok(ctx.calls.payload.startsWith(baseline))
+    assert.ok(ctx.calls.payload.endsWith(baselineTail.replace(short, focus)), `附注未完整保留：${[...focus].length} 码点`)
   }
 })
 
@@ -673,10 +677,11 @@ test('minimax 模式下 plan/stuck/pivot 在 user 尾部追加阶段口径，且
   assert.equal(seen[0].system, seen[1].system)
   assert.equal(seen[1].system, seen[2].system)
   assert.equal(seen[2].system, seen[3].system)
-  assert.ok(seen[0].text.includes('[Phase focus (plan):'))
-  assert.ok(seen[1].text.includes('[Phase focus (stuck):'))
-  assert.ok(seen[2].text.includes('[Phase focus (pivot):'))
-  assert.ok(!seen[3].text.includes('[Phase focus ('))
+  const lastTail = text => text.slice(text.lastIndexOf('[Review phase:'))
+  assert.ok(lastTail(seen[0].text).includes('[Phase focus (plan):'))
+  assert.ok(lastTail(seen[1].text).includes('[Phase focus (stuck):'))
+  assert.ok(lastTail(seen[2].text).includes('[Phase focus (pivot):'))
+  assert.ok(!lastTail(seen[3].text).includes('[Phase focus ('))
 })
 
 test('输入契约路线一：focus_too_long 回报精确码点数/超出量/引导文案并支持 maxFocusCodePoints 配置化', async () => {
